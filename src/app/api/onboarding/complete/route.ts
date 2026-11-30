@@ -12,7 +12,10 @@ import {
 import { sendReferenceInviteEmail } from "@/lib/email/resend";
 import { onboardingFormSchema, resolveOnboardingCity } from "@/lib/onboarding/form-schema";
 import {
+  isMissingTalentPayRangeColumnError,
   normalizeTalentPayRequirement,
+  omitTalentPayRangeColumns,
+  TALENT_PAY_RANGE_MIGRATION,
   talentPayRequirementToDb,
 } from "@/lib/pay";
 import {
@@ -29,6 +32,12 @@ import { SESSION_EXPIRED_MESSAGE } from "@/lib/auth/stay-signed-in";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
+
+type TalentProfileInsert =
+  Database["public"]["Tables"]["talent_profiles"]["Insert"];
+type TalentProfileUpdate =
+  Database["public"]["Tables"]["talent_profiles"]["Update"];
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -250,24 +259,63 @@ export async function POST(request: Request) {
 
     let talentId = existingTalent?.id ?? null;
 
+    /** Strip optional schema fields when prod DB is behind migrations. */
+    function stripOptionalTalentColumns(
+      payload: TalentProfileInsert,
+      errorMessage: string | null | undefined
+    ): TalentProfileInsert | null {
+      let next: TalentProfileInsert = { ...payload };
+      let changed = false;
+      if (isMissingTalentPayRangeColumnError(errorMessage)) {
+        next = omitTalentPayRangeColumns({
+          ...next,
+        }) as TalentProfileInsert;
+        changed = true;
+        console.warn(
+          "[onboarding talent] pay range columns missing; falling back to pay_type/min_salary. Apply",
+          TALENT_PAY_RANGE_MIGRATION
+        );
+      }
+      if (errorMessage?.includes("timezone") && "timezone" in next) {
+        const withoutTimezone = { ...next };
+        delete withoutTimezone.timezone;
+        next = withoutTimezone;
+        changed = true;
+        console.warn(
+          "[onboarding talent] timezone column missing; retrying without it"
+        );
+      }
+      return changed ? next : null;
+    }
+
     if (talentId) {
+      let updatePayload: TalentProfileUpdate = talentPayload;
       let { error: updateError } = await supabase
         .from("talent_profiles")
-        .update(talentPayload)
+        .update(updatePayload)
         .eq("id", talentId);
-      if (updateError?.message?.includes("timezone")) {
-        const { timezone: _timezone, ...withoutTimezone } = talentPayload;
+
+      // Retry once per known missing-column class (range columns, then timezone).
+      for (let attempt = 0; attempt < 2 && updateError; attempt++) {
+        const stripped = stripOptionalTalentColumns(
+          updatePayload as TalentProfileInsert,
+          updateError.message
+        );
+        if (!stripped) break;
+        updatePayload = stripped;
         ({ error: updateError } = await supabase
           .from("talent_profiles")
-          .update(withoutTimezone)
+          .update(updatePayload)
           .eq("id", talentId));
       }
+
       if (updateError) {
         console.error(
           "[onboarding talent update]",
           updateError.message,
           updateError.code,
-          updateError.details
+          updateError.details,
+          updateError.hint
         );
         return NextResponse.json(
           { error: "Unable to update talent profile" },
@@ -275,25 +323,37 @@ export async function POST(request: Request) {
         );
       }
     } else {
+      let insertPayload: TalentProfileInsert = talentPayload;
       let { data: inserted, error: insertError } = await supabase
         .from("talent_profiles")
-        .insert(talentPayload)
+        .insert(insertPayload)
         .select("id")
         .single();
-      if (insertError?.message?.includes("timezone")) {
-        const { timezone: _timezone, ...withoutTimezone } = talentPayload;
+
+      for (let attempt = 0; attempt < 2 && insertError; attempt++) {
+        const stripped = stripOptionalTalentColumns(
+          insertPayload,
+          insertError.message
+        );
+        if (!stripped) break;
+        insertPayload = stripped;
         ({ data: inserted, error: insertError } = await supabase
           .from("talent_profiles")
-          .insert(withoutTimezone)
+          .insert(insertPayload)
           .select("id")
           .single());
       }
+
       if (insertError || !inserted) {
         console.error(
           "[onboarding talent insert]",
           insertError?.message,
           insertError?.code,
-          insertError?.details
+          insertError?.details,
+          insertError?.hint,
+          isMissingTalentPayRangeColumnError(insertError?.message)
+            ? `(apply ${TALENT_PAY_RANGE_MIGRATION})`
+            : ""
         );
         return NextResponse.json(
           { error: "Unable to create talent profile" },
