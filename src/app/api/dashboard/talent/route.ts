@@ -12,7 +12,10 @@ import {
   type TalentDashboardData,
   type TalentReferenceRow,
 } from "@/lib/dashboard/talent";
-import { talentPayRequirementFromRow } from "@/lib/pay";
+import {
+  isMissingTalentPayRangeColumnError,
+  talentPayRequirementFromRow,
+} from "@/lib/pay";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
@@ -74,7 +77,7 @@ export async function GET() {
       error = initial.error;
     }
 
-    if (error?.message?.includes("pay_annual")) {
+    if (isMissingTalentPayRangeColumnError(error?.message)) {
       const fallback = await supabase
         .from("talent_profiles")
         .select(

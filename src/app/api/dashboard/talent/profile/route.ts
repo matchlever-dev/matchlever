@@ -18,8 +18,11 @@ import {
   toPostgresTextOrNull,
 } from "@/lib/postgres-text";
 import {
+  isMissingTalentPayRangeColumnError,
   normalizeTalentPayRequirement,
+  omitTalentPayRangeColumns,
   refineTalentPayRequirement,
+  TALENT_PAY_RANGE_MIGRATION,
   talentPayRequirementFieldsSchema,
   talentPayRequirementToDb,
 } from "@/lib/pay";
@@ -123,22 +126,47 @@ export async function PATCH(request: Request) {
         : {}),
     };
 
+    let updatePayload: TalentProfileUpdate = { ...update };
     let { error } = await supabase
       .from("talent_profiles")
-      .update(update)
+      .update(updatePayload)
       .eq("user_id", user.id);
 
-    // Pre-migration DBs may not have the timezone column yet.
-    if (error?.message?.includes("timezone")) {
-      const { timezone: _timezone, ...withoutTimezone } = update;
+    // Pre-migration DBs may lack pay-range and/or timezone columns.
+    for (let attempt = 0; attempt < 2 && error; attempt++) {
+      let changed = false;
+      if (isMissingTalentPayRangeColumnError(error.message)) {
+        updatePayload = omitTalentPayRangeColumns({
+          ...updatePayload,
+        }) as TalentProfileUpdate;
+        changed = true;
+        console.warn(
+          "[talent edit] pay range columns missing; falling back to pay_type/min_salary. Apply",
+          TALENT_PAY_RANGE_MIGRATION
+        );
+      }
+      if (error.message.includes("timezone") && "timezone" in updatePayload) {
+        const withoutTimezone = { ...updatePayload };
+        delete withoutTimezone.timezone;
+        updatePayload = withoutTimezone;
+        changed = true;
+        console.warn("[talent edit] timezone column missing; retrying without it");
+      }
+      if (!changed) break;
       ({ error } = await supabase
         .from("talent_profiles")
-        .update(withoutTimezone)
+        .update(updatePayload)
         .eq("user_id", user.id));
     }
 
     if (error) {
-      console.error("[talent edit]", error.message);
+      console.error(
+        "[talent edit]",
+        error.message,
+        error.code,
+        error.details,
+        error.hint
+      );
       return NextResponse.json(
         { error: "Unable to update profile" },
         { status: 500 }

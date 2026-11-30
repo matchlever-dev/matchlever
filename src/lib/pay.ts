@@ -200,6 +200,50 @@ export function talentPayRequirementToDb(req: TalentPayRequirement): {
   };
 }
 
+/** Migration that adds pay_annual_* / pay_hourly_* on talent_profiles. */
+export const TALENT_PAY_RANGE_MIGRATION =
+  "20261126000000_talent_pay_requirement_ranges.sql";
+
+const PAY_RANGE_COLUMN_KEYS = [
+  "pay_annual_min",
+  "pay_annual_max",
+  "pay_hourly_min",
+  "pay_hourly_max",
+] as const;
+
+/** True when PostgREST/Postgres rejects missing pay-range columns. */
+export function isMissingTalentPayRangeColumnError(
+  message: string | null | undefined
+): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("pay_annual") ||
+    lower.includes("pay_hourly") ||
+    PAY_RANGE_COLUMN_KEYS.some((col) => lower.includes(col))
+  );
+}
+
+/**
+ * Drop range columns so writes succeed on DBs that only have legacy
+ * pay_type + min_salary (pre-range migration).
+ */
+export function omitTalentPayRangeColumns<T extends Record<string, unknown>>(
+  payload: T
+): Omit<
+  T,
+  "pay_annual_min" | "pay_annual_max" | "pay_hourly_min" | "pay_hourly_max"
+> {
+  const rest = { ...payload };
+  for (const key of PAY_RANGE_COLUMN_KEYS) {
+    delete rest[key];
+  }
+  return rest as Omit<
+    T,
+    "pay_annual_min" | "pay_annual_max" | "pay_hourly_min" | "pay_hourly_max"
+  >;
+}
+
 /** Coerce RHF empty/NaN number inputs to null before zod number checks. */
 export function coerceOptionalPayAmount(
   value: unknown

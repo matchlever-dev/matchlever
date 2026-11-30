@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import {
   formatTalentPayRequirement,
+  isMissingTalentPayRangeColumnError,
   legacyPayMirrorFromRequirement,
   normalizeTalentPayRequirement,
+  omitTalentPayRangeColumns,
   talentPayRangeForJobType,
   talentPayRequirementFromRow,
   talentPayRequirementToDb,
@@ -93,4 +95,38 @@ test("formatTalentPayRequirement shows both denominations", () => {
   });
   assert.match(label ?? "", /\/yr/);
   assert.match(label ?? "", /\/hr/);
+});
+
+test("omitTalentPayRangeColumns keeps legacy mirrors", () => {
+  const omitted = omitTalentPayRangeColumns({
+    headline: "Engineer",
+    pay_annual_min: 140000,
+    pay_annual_max: 180000,
+    pay_hourly_min: null,
+    pay_hourly_max: null,
+    pay_type: "annual",
+    min_salary: 140000,
+  });
+  assert.deepEqual(omitted, {
+    headline: "Engineer",
+    pay_type: "annual",
+    min_salary: 140000,
+  });
+});
+
+test("isMissingTalentPayRangeColumnError detects PostgREST schema cache errors", () => {
+  assert.equal(
+    isMissingTalentPayRangeColumnError(
+      "Could not find the 'pay_annual_min' column of 'talent_profiles' in the schema cache"
+    ),
+    true
+  );
+  assert.equal(
+    isMissingTalentPayRangeColumnError("column pay_hourly_max does not exist"),
+    true
+  );
+  assert.equal(
+    isMissingTalentPayRangeColumnError("timezone column missing"),
+    false
+  );
 });
