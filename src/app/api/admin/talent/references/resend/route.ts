@@ -60,10 +60,12 @@ export async function POST(request: Request) {
         );
       }
 
+      const lastResentAt = new Date().toISOString();
       return NextResponse.json({
         ok: true,
         ...result,
         demo: true,
+        last_resent_at: lastResentAt,
         message: "Demo reminder logged (configure Resend + Supabase to send).",
       });
     }
@@ -125,7 +127,27 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true, ...result });
+    const lastResentAt = new Date().toISOString();
+    const { error: resentError } = await supabase
+      .from("talent_references")
+      .update({ last_resent_at: lastResentAt })
+      .eq("id", reference.id);
+
+    if (resentError) {
+      // Column may be missing until migration is applied — still succeed the send.
+      if (!resentError.message.includes("last_resent_at")) {
+        console.error(
+          "[/api/admin/talent/references/resend] last_resent_at",
+          resentError.message
+        );
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      last_resent_at: lastResentAt,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unable to resend reminder";

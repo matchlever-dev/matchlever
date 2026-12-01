@@ -31,10 +31,12 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
+      const lastResentAt = new Date().toISOString();
       return NextResponse.json({
         ok: true,
         ...result,
         demo: true,
+        last_resent_at: lastResentAt,
         message: "Demo resend logged (configure Resend + Supabase to send).",
       });
     }
@@ -99,7 +101,26 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true, ...result });
+    const lastResentAt = new Date().toISOString();
+    const { error: resentError } = await supabase
+      .from("talent_references")
+      .update({ last_resent_at: lastResentAt })
+      .eq("id", reference.id);
+
+    if (resentError) {
+      if (!resentError.message.includes("last_resent_at")) {
+        console.error(
+          "[/api/dashboard/talent/references/resend] last_resent_at",
+          resentError.message
+        );
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      last_resent_at: lastResentAt,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unable to resend link";

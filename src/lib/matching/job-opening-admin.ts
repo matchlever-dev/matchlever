@@ -38,9 +38,9 @@ export async function listJobOpeningsForAdmin(
   const { data: jobs, error } = await supabase
     .from("job_postings")
     .select(
-      "id, title, status, company_name, location_modes, global_city, pay_type, min_salary, employer_profile_id, updated_at"
+      "id, title, status, company_name, location_modes, global_city, pay_type, min_salary, employer_profile_id, created_at, updated_at"
     )
-    .order("updated_at", { ascending: false });
+    .order("created_at", { ascending: false });
 
   if (error) {
     throw new Error(error.message);
@@ -193,6 +193,7 @@ export async function listJobOpeningsForAdmin(
       global_city: job.global_city,
       pay_type: job.pay_type ?? "annual",
       min_salary: job.min_salary,
+      created_at: job.created_at,
       updated_at: job.updated_at,
     };
   });
@@ -222,7 +223,7 @@ export async function getJobOpeningDetailForAdmin(
   const { data: job } = await supabase
     .from("job_postings")
     .select(
-      "id, title, status, company_name, description, verified_skills, years_experience, suggested_taglines, endorsed_skills, location_modes, global_city, pay_type, min_salary, timezone, work_hours_start, work_hours_end, visa_statuses, kanban_columns, employer_profile_id, updated_at"
+      "id, title, status, company_name, description, verified_skills, years_experience, suggested_taglines, endorsed_skills, location_modes, global_city, pay_type, min_salary, timezone, work_hours_start, work_hours_end, visa_statuses, kanban_columns, employer_profile_id, created_at, updated_at"
     )
     .eq("id", jobId)
     .maybeSingle();
@@ -539,6 +540,7 @@ export async function getJobOpeningDetailForAdmin(
       global_city: job.global_city,
       pay_type: job.pay_type ?? "annual",
       min_salary: job.min_salary,
+      created_at: job.created_at,
       updated_at: job.updated_at,
       description: job.description,
       verified_skills: asStringArray(job.verified_skills),

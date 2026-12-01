@@ -183,6 +183,7 @@ export type Database = {
           rehire_intent_score: number | null;
           endorsement: string | null;
           verified_at: string | null;
+          last_resent_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -203,6 +204,7 @@ export type Database = {
           rehire_intent_score?: number | null;
           endorsement?: string | null;
           verified_at?: string | null;
+          last_resent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -223,6 +225,7 @@ export type Database = {
           rehire_intent_score?: number | null;
           endorsement?: string | null;
           verified_at?: string | null;
+          last_resent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };

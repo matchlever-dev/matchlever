@@ -166,8 +166,8 @@ function EmployersListPage({
           { sensitivity: "base" }
         );
       }
-      // Most Recent
-      return b.updated_at.localeCompare(a.updated_at);
+      // Most Recent — creation date, not updated_at
+      return b.created_at.localeCompare(a.created_at);
     });
   }, [employers, keyword, sort, statusFilter]);
 

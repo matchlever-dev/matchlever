@@ -108,9 +108,9 @@ export async function GET() {
   const userIds = (users ?? []).map((u) => u.id);
 
   const profileSelectWithTimezone =
-    "id, user_id, headline, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, updated_at";
+    "id, user_id, headline, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
   const profileSelectWithoutTimezone =
-    "id, user_id, headline, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, updated_at";
+    "id, user_id, headline, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
 
   let { data: profiles, error: profilesError } = userIds.length
     ? await supabase
@@ -144,18 +144,48 @@ export async function GET() {
   const profileByUser = new Map((profiles ?? []).map((p) => [p.user_id, p]));
   const profileIds = (profiles ?? []).map((p) => p.id);
 
-  const { data: references } = profileIds.length
-    ? await supabase
+  const refsSelectWithResent =
+    "id, talent_profile_id, reference_email, reference_name, relationship, reference_linkedin_url, authenticity_score, authenticity_flags, status, last_resent_at";
+  const refsSelectWithoutResent =
+    "id, talent_profile_id, reference_email, reference_name, relationship, reference_linkedin_url, authenticity_score, authenticity_flags, status";
+
+  let references: Array<{
+    id: string;
+    talent_profile_id: string;
+    reference_email: string;
+    reference_name: string | null;
+    relationship: string | null;
+    reference_linkedin_url: string | null;
+    authenticity_score: number | null;
+    authenticity_flags: Json;
+    status: string;
+    last_resent_at?: string | null;
+  }> = [];
+
+  if (profileIds.length) {
+    const withResent = await supabase
+      .from("talent_references")
+      .select(refsSelectWithResent)
+      .in("talent_profile_id", profileIds);
+    if (withResent.error?.message?.includes("last_resent_at")) {
+      const fallback = await supabase
         .from("talent_references")
-        .select(
-          "id, talent_profile_id, reference_email, reference_name, relationship, reference_linkedin_url, authenticity_score, authenticity_flags, status"
-        )
-        .in("talent_profile_id", profileIds)
-    : { data: [] as never[] };
+        .select(refsSelectWithoutResent)
+        .in("talent_profile_id", profileIds);
+      references = (fallback.data ?? []).map((ref) => ({
+        ...ref,
+        last_resent_at: null as string | null,
+      }));
+    } else if (withResent.error) {
+      console.error("[admin talent references]", withResent.error.message);
+    } else {
+      references = withResent.data ?? [];
+    }
+  }
 
   const refsByTalent = new Map<string, AdminReferenceRow[]>();
 
-  for (const ref of references ?? []) {
+  for (const ref of references) {
     const flags = flagsFromJson(ref.authenticity_flags);
     const score =
       ref.authenticity_score === null
@@ -171,6 +201,7 @@ export async function GET() {
       authenticity_flags: flags,
       status: ref.status,
       lowTrust: isLowTrustScore(score, flags),
+      last_resent_at: ref.last_resent_at ?? null,
     };
     const list = refsByTalent.get(ref.talent_profile_id) ?? [];
     list.push(row);
@@ -250,6 +281,8 @@ export async function GET() {
         stored: user.linkedin_url || linkedInFromAuth.get(user.id) || null,
         resumeText: profile?.raw_resume_text,
       }),
+      created_at:
+        profile?.created_at ?? user.created_at ?? user.updated_at,
       updated_at: profile?.updated_at ?? user.updated_at ?? user.created_at,
       avg_authenticity_score: averageAuthenticityScore(refs),
       references: refs,
@@ -259,7 +292,7 @@ export async function GET() {
 
   talent.sort(
     (a, b) =>
-      new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
 
   if (admin) {
