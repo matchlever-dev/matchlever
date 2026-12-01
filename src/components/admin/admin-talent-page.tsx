@@ -771,11 +771,12 @@ function ReferenceCard({ refRow }: { refRow: AdminReferenceRow }) {
           <Send className="size-3.5" />
           {busy ? "Sending…" : "Resend Email"}
         </Button>
-        <p className="text-[11px] text-[#5B616B]">
-          Last resent {formatAdminDateTime(lastResentAt)}
-        </p>
-        {verified && (
+        {verified ? (
           <p className="text-[11px] text-[#5B616B]">Already verified</p>
+        ) : (
+          <p className="text-[11px] text-[#5B616B]">
+            Last resent {formatAdminDateTime(lastResentAt)}
+          </p>
         )}
       </div>
       {message && (
