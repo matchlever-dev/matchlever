@@ -186,8 +186,10 @@ export async function GET() {
       reference_linkedin_url: ref.reference_linkedin_url ?? null,
     }));
     const refsComplete = hasCompleteReferences(refs);
+    // Talent self-serve only toggles Active ↔ On Hold. Admin-set `matched`
+    // maps to On Hold in the dashboard toggle without rewriting the DB row.
     let status: TalentDashboardData["status"] =
-      profile.status === "on_hold" ? "on_hold" : "actively_looking";
+      profile.status === "actively_looking" ? "actively_looking" : "on_hold";
 
     // Never surface as actively looking until all references are verified.
     if (status === "actively_looking" && !refsComplete) {

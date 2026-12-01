@@ -417,7 +417,7 @@ export async function getJobOpeningDetailForAdmin(
     .select(
       "id, user_id, headline, status, location_modes, global_city, global_country, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, timezone, timezone_offset, work_hours_start, work_hours_end, visa_status, verified_skills, verified_superpowers, selected_tagline, raw_resume_text, sanitized_summary, updated_at"
     )
-    .in("status", ["actively_looking", "on_hold"])
+    .in("status", ["actively_looking", "matched", "on_hold"])
     .order("updated_at", { ascending: false });
 
   const alreadyMatched = new Set(matches.map((m) => m.talent_profile_id));

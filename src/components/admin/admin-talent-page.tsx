@@ -50,10 +50,13 @@ function missingLabels(missing: AdminTalentRow["missing"]): string[] {
 
 function statusLabel(status: string) {
   if (status === "actively_looking") return "Active";
+  if (status === "matched") return "Matched";
   if (status === "on_hold") return "On Hold";
   if (status === "incomplete") return "Incomplete";
   return status.replaceAll("_", " ");
 }
+
+type AdminTalentStatus = "actively_looking" | "on_hold" | "matched";
 
 function formatLocationPreference(modes: string[]) {
   const known = LOCATION_MODES.filter((mode) => modes.includes(mode.value)).map(
@@ -136,9 +139,7 @@ function TalentProfilesPage({
 
   const filtered = useMemo(() => {
     const list = talent.filter((c) => {
-      if (statusFilter === "matched") {
-        if (!c.is_matched) return false;
-      } else if (statusFilter !== "all" && c.status !== statusFilter) {
+      if (statusFilter !== "all" && c.status !== statusFilter) {
         return false;
       }
       return matchesKeyword(keyword, [
@@ -192,7 +193,7 @@ function TalentProfilesPage({
     }
   }, [filtered, selectedId]);
 
-  async function setStatus(status: "actively_looking" | "on_hold") {
+  async function setStatus(status: AdminTalentStatus) {
     if (!selected?.has_talent_profile) return;
     setBusy(true);
     setError(null);
@@ -209,7 +210,16 @@ function TalentProfilesPage({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Status update failed");
       setTalent((prev) =>
-        prev.map((c) => (c.id === selected.id ? { ...c, status } : c))
+        prev.map((c) =>
+          c.id === selected.id
+            ? {
+                ...c,
+                status,
+                // Status Matched implies matched for list/filter; handshake flag stays.
+                is_matched: status === "matched" ? true : c.is_matched,
+              }
+            : c
+        )
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Status update failed");
@@ -336,26 +346,23 @@ function TalentProfilesPage({
                         : "Onboarding not started")}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    {c.is_matched && (
-                      <Badge
-                        variant="secondary"
-                        className={
-                          c.has_ai_match
-                            ? "border border-[#E87A5D]/50 bg-[#E87A5D]/15 text-[#E87A5D]"
-                            : "border border-[#2B5B84]/30 bg-[#2B5B84]/10 text-[#2B5B84]"
-                        }
-                      >
-                        {c.has_ai_match ? "Matched · AI" : "Matched"}
-                      </Badge>
-                    )}
                     <Badge
                       variant={
-                        c.status === "actively_looking"
+                        c.status === "actively_looking" || c.status === "matched"
                           ? "default"
                           : "secondary"
                       }
+                      className={
+                        c.status === "matched" && c.has_ai_match
+                          ? "border border-[#E87A5D]/50 bg-[#E87A5D] text-white"
+                          : c.status === "matched"
+                            ? "bg-[#2B5B84] text-white"
+                            : undefined
+                      }
                     >
-                      {statusLabel(c.status)}
+                      {c.status === "matched" && c.has_ai_match
+                        ? "Matched · AI"
+                        : statusLabel(c.status)}
                     </Badge>
                     <span className="text-[11px] text-[#5B616B]">
                       Refs{" "}
@@ -408,25 +415,38 @@ function TalentProfilesPage({
                   <Button
                     type="button"
                     size="sm"
-                    variant={selected.is_matched ? "default" : "outline"}
-                    disabled
+                    variant={
+                      selected.status === "matched" ? "default" : "outline"
+                    }
+                    disabled={
+                      busy ||
+                      !selected.has_talent_profile ||
+                      selected.status === "matched" ||
+                      selected.status === "on_hold" ||
+                      selected.status === "incomplete"
+                    }
                     title={
-                      selected.has_ai_match
-                        ? "Matched by AI to a job opening"
-                        : selected.is_matched
-                          ? "Matched to a job opening"
-                          : "Turns on when this talent is matched to a job"
+                      selected.status === "matched"
+                        ? selected.has_ai_match
+                          ? "Matched by AI to a job opening"
+                          : "Talent status is Matched"
+                        : selected.status === "actively_looking"
+                          ? "Set status to Matched"
+                          : "Set Active first, then Matched"
                     }
-                    aria-pressed={selected.is_matched}
+                    aria-pressed={selected.status === "matched"}
                     className={
-                      selected.has_ai_match
-                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white opacity-100 disabled:opacity-100"
-                        : selected.is_matched
-                          ? "bg-[#2B5B84] text-white opacity-100 disabled:opacity-100"
-                          : "opacity-60"
+                      selected.status === "matched" && selected.has_ai_match
+                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white hover:bg-[#d96a4e]"
+                        : selected.status === "matched"
+                          ? "bg-[#2B5B84] text-white hover:bg-[#244e71]"
+                          : undefined
                     }
+                    onClick={() => void setStatus("matched")}
                   >
-                    {selected.has_ai_match ? "Matched · AI" : "Matched"}
+                    {selected.status === "matched" && selected.has_ai_match
+                      ? "Matched · AI"
+                      : "Matched"}
                   </Button>
                   <Button
                     type="button"
