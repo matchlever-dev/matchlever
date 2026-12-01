@@ -418,101 +418,103 @@ function TalentProfilesPage({
 
           {selected && (
             <section className="border border-[#2B5B84]/15 bg-white p-5 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-xl font-semibold text-[#2B5B84]">
-                    {selected.full_name ||
-                      selected.headline ||
-                      "Logged-in user"}
-                  </h2>
-                  <p className="mt-1 text-sm text-[#5B616B]">
-                    {selected.email}
-                    {selected.headline ? ` · ${selected.headline}` : ""}
-                  </p>
-                  <p className="mt-1 text-sm text-[#5B616B]">
-                    LinkedIn ·{" "}
-                    <ReferrerLinkedInLink
-                      url={selected.linkedin_url}
-                      className="text-sm break-all"
-                    />
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      selected.status === "matched" ? "default" : "outline"
-                    }
-                    disabled={
-                      busy ||
-                      !selected.has_talent_profile ||
-                      selected.status === "matched" ||
-                      selected.status === "on_hold" ||
-                      selected.status === "incomplete"
-                    }
-                    title={
-                      selected.status === "matched"
-                        ? selected.has_ai_match
-                          ? "Matched by AI to a job opening"
-                          : "Talent status is Matched"
-                        : selected.status === "actively_looking"
-                          ? "Set status to Matched"
-                          : "Set Active first, then Matched"
-                    }
-                    aria-pressed={selected.status === "matched"}
-                    className={
-                      selected.status === "matched" && selected.has_ai_match
-                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white opacity-100 hover:bg-[#d96a4e] disabled:opacity-100"
-                        : selected.status === "matched"
-                          ? "bg-[#2B5B84] text-white opacity-100 hover:bg-[#244e71] disabled:opacity-100"
-                          : undefined
-                    }
-                    onClick={() => void setStatus("matched")}
-                  >
-                    {selected.status === "matched" && selected.has_ai_match
-                      ? "Matched · AI"
-                      : "Matched"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={
-                      busy ||
-                      !selected.has_talent_profile ||
-                      selected.status === "actively_looking"
-                    }
-                    className="bg-[#2B5B84] text-white hover:bg-[#244e71]"
-                    onClick={() => void setStatus("actively_looking")}
-                  >
-                    Active
-                  </Button>
+              {/* Identity block — name / email / title / LinkedIn */}
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#2B5B84]">
+                  {selected.full_name ||
+                    selected.headline ||
+                    "Logged-in user"}
+                </h2>
+                <p className="mt-1 text-sm text-[#5B616B]">
+                  {selected.email}
+                  {selected.headline ? ` · ${selected.headline}` : ""}
+                </p>
+                <p className="mt-1 text-sm text-[#5B616B]">
+                  LinkedIn ·{" "}
+                  <ReferrerLinkedInLink
+                    url={selected.linkedin_url}
+                    className="text-sm break-all"
+                  />
+                </p>
+              </div>
+
+              {/* Status actions — always a full-width row under identity,
+                  above Resume/Profile/References cards (admin + superuser). */}
+              <div className="mt-3 flex w-full flex-wrap justify-start gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={
+                    selected.status === "matched" ? "default" : "outline"
+                  }
+                  disabled={
+                    busy ||
+                    !selected.has_talent_profile ||
+                    selected.status === "matched" ||
+                    selected.status === "on_hold" ||
+                    selected.status === "incomplete"
+                  }
+                  title={
+                    selected.status === "matched"
+                      ? selected.has_ai_match
+                        ? "Matched by AI to a job opening"
+                        : "Talent status is Matched"
+                      : selected.status === "actively_looking"
+                        ? "Set status to Matched"
+                        : "Set Active first, then Matched"
+                  }
+                  aria-pressed={selected.status === "matched"}
+                  className={
+                    selected.status === "matched" && selected.has_ai_match
+                      ? "border border-[#E87A5D] bg-[#E87A5D] text-white opacity-100 hover:bg-[#d96a4e] disabled:opacity-100"
+                      : selected.status === "matched"
+                        ? "bg-[#2B5B84] text-white opacity-100 hover:bg-[#244e71] disabled:opacity-100"
+                        : undefined
+                  }
+                  onClick={() => void setStatus("matched")}
+                >
+                  {selected.status === "matched" && selected.has_ai_match
+                    ? "Matched · AI"
+                    : "Matched"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={
+                    busy ||
+                    !selected.has_talent_profile ||
+                    selected.status === "actively_looking"
+                  }
+                  className="bg-[#2B5B84] text-white hover:bg-[#244e71]"
+                  onClick={() => void setStatus("actively_looking")}
+                >
+                  Active
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    busy ||
+                    !selected.has_talent_profile ||
+                    selected.status === "on_hold"
+                  }
+                  onClick={() => void setStatus("on_hold")}
+                >
+                  On Hold
+                </Button>
+                {allowDelete && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={
-                      busy ||
-                      !selected.has_talent_profile ||
-                      selected.status === "on_hold"
-                    }
-                    onClick={() => void setStatus("on_hold")}
+                    disabled={busy || !selected.has_talent_profile}
+                    className="border-destructive/40 text-destructive"
+                    onClick={() => void deleteTalent()}
                   >
-                    On Hold
+                    Delete
                   </Button>
-                  {allowDelete && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || !selected.has_talent_profile}
-                      className="border-destructive/40 text-destructive"
-                      onClick={() => void deleteTalent()}
-                    >
-                      Delete
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
 
               <MissingChecklist missing={selected.missing} />
