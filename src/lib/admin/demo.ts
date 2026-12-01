@@ -301,7 +301,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-2",
     has_talent_profile: true,
     headline: "Staff Platform Engineer",
-    status: "actively_looking",
+    status: "matched",
     is_matched: true,
     has_ai_match: false,
     global_city: "Austin",
@@ -351,7 +351,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-5",
     has_talent_profile: true,
     headline: "Senior Backend Engineer",
-    status: "on_hold",
+    status: "actively_looking",
     is_matched: false,
     has_ai_match: false,
     global_city: "Berlin",
@@ -389,7 +389,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-6",
     has_talent_profile: true,
     headline: "Product Designer",
-    status: "on_hold",
+    status: "matched",
     is_matched: true,
     has_ai_match: true,
     global_city: "Toronto",
@@ -532,7 +532,10 @@ export const DEMO_ADMIN_EMPLOYERS: AdminEmployerRow[] = [
 
 export const DEMO_ACTIVE_TALENT: ActiveTalentOption[] =
   DEMO_ADMIN_TALENT.filter(
-    (c) => c.status === "actively_looking" || c.status === "on_hold"
+    (c) =>
+      c.status === "actively_looking" ||
+      c.status === "matched" ||
+      c.status === "on_hold"
   ).map((c) => ({
     id: c.id,
     headline: c.headline,

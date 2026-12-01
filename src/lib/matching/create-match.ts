@@ -74,7 +74,8 @@ export async function createManualMatch(args: {
   if (!talent || !isMatchableTalentStatus(talent.status)) {
     return {
       ok: false,
-      error: "Talent must be Active or On Hold (Incomplete profiles cannot be matched)",
+      error:
+        "Talent must be Active, Matched, or On Hold (Incomplete profiles cannot be matched)",
       status: 400,
     };
   }
@@ -145,6 +146,17 @@ export async function createManualMatch(args: {
   if (error || !handshake) {
     console.error("[create manual match]", error?.message);
     return { ok: false, error: "Unable to create match", status: 500 };
+  }
+
+  // Manual assign turns talent status to Matched (admin can still switch back).
+  if (talent.status !== "matched") {
+    const { error: statusError } = await args.supabase
+      .from("talent_profiles")
+      .update({ status: "matched" })
+      .eq("id", args.talentProfileId);
+    if (statusError) {
+      console.error("[create manual match status]", statusError.message);
+    }
   }
 
   const [{ data: talentUser }, { data: employer }] = await Promise.all([

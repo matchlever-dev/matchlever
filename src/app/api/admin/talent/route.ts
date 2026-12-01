@@ -232,7 +232,8 @@ export async function GET() {
       has_talent_profile: hasProfile,
       headline: base.headline,
       status: profile?.status ?? "incomplete",
-      is_matched: matchFlags.is_matched,
+      is_matched:
+        matchFlags.is_matched || profile?.status === "matched",
       has_ai_match: matchFlags.has_ai_match,
       global_city: base.global_city,
       global_country: base.global_country,
@@ -288,7 +289,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_status"),
     talentId: z.string().min(1),
-    status: z.enum(["actively_looking", "on_hold"]),
+    status: z.enum(["actively_looking", "on_hold", "matched"]),
   }),
   z.object({
     action: z.literal("delete"),
