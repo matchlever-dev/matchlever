@@ -437,9 +437,9 @@ function TalentProfilesPage({
                     aria-pressed={selected.status === "matched"}
                     className={
                       selected.status === "matched" && selected.has_ai_match
-                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white hover:bg-[#d96a4e]"
+                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white opacity-100 hover:bg-[#d96a4e] disabled:opacity-100"
                         : selected.status === "matched"
-                          ? "bg-[#2B5B84] text-white hover:bg-[#244e71]"
+                          ? "bg-[#2B5B84] text-white opacity-100 hover:bg-[#244e71] disabled:opacity-100"
                           : undefined
                     }
                     onClick={() => void setStatus("matched")}
