@@ -177,9 +177,41 @@ export async function GET() {
     refsByTalent.set(ref.talent_profile_id, list);
   }
 
+  // Matched is derived from handshakes — not a talent_profiles.status value.
+  const matchFlagsByTalent = new Map<
+    string,
+    { is_matched: boolean; has_ai_match: boolean }
+  >();
+  if (profileIds.length) {
+    const { data: handshakes, error: handshakesError } = await supabase
+      .from("match_handshakes")
+      .select("talent_profile_id, match_source")
+      .in("talent_profile_id", profileIds);
+
+    if (handshakesError) {
+      console.error("[admin talent matches]", handshakesError.message);
+    } else {
+      for (const row of handshakes ?? []) {
+        const prev = matchFlagsByTalent.get(row.talent_profile_id) ?? {
+          is_matched: false,
+          has_ai_match: false,
+        };
+        prev.is_matched = true;
+        if (row.match_source === "ai") prev.has_ai_match = true;
+        matchFlagsByTalent.set(row.talent_profile_id, prev);
+      }
+    }
+  }
+
   const talent: AdminTalentRow[] = (users ?? []).map((user) => {
     const profile = profileByUser.get(user.id) ?? null;
     const refs = profile ? refsByTalent.get(profile.id) ?? [] : [];
+    const matchFlags = profile
+      ? matchFlagsByTalent.get(profile.id) ?? {
+          is_matched: false,
+          has_ai_match: false,
+        }
+      : { is_matched: false, has_ai_match: false };
     const hasProfile = Boolean(profile);
     const base = {
       has_talent_profile: hasProfile,
@@ -200,6 +232,8 @@ export async function GET() {
       has_talent_profile: hasProfile,
       headline: base.headline,
       status: profile?.status ?? "incomplete",
+      is_matched: matchFlags.is_matched,
+      has_ai_match: matchFlags.has_ai_match,
       global_city: base.global_city,
       global_country: base.global_country,
       timezone: profile?.timezone ?? null,

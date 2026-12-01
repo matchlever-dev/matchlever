@@ -31,6 +31,13 @@ export type AdminTalentRow = {
   has_talent_profile: boolean;
   headline: string | null;
   status: string;
+  /**
+   * Derived from match_handshakes — true when this talent has at least one
+   * job match (manual or AI). Orthogonal to Active / On Hold availability.
+   */
+  is_matched: boolean;
+  /** True when any handshake for this talent has match_source === "ai". */
+  has_ai_match: boolean;
   global_city: string | null;
   global_country: string | null;
   timezone: string | null;
@@ -295,6 +302,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     has_talent_profile: true,
     headline: "Staff Platform Engineer",
     status: "actively_looking",
+    is_matched: true,
+    has_ai_match: false,
     global_city: "Austin",
     global_country: "United States",
     timezone: "America/New_York",
@@ -343,6 +352,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     has_talent_profile: true,
     headline: "Senior Backend Engineer",
     status: "on_hold",
+    is_matched: false,
+    has_ai_match: false,
     global_city: "Berlin",
     global_country: "Germany",
     timezone: "Europe/Athens",
@@ -379,6 +390,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     has_talent_profile: true,
     headline: "Product Designer",
     status: "on_hold",
+    is_matched: true,
+    has_ai_match: true,
     global_city: "Toronto",
     global_country: "Canada",
     timezone: null,
@@ -402,6 +415,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     has_talent_profile: false,
     headline: null,
     status: "incomplete",
+    is_matched: false,
+    has_ai_match: false,
     global_city: null,
     global_country: null,
     timezone: null,

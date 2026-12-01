@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TALENT_STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
+  { value: "matched", label: "Matched" },
   { value: "actively_looking", label: "Active" },
   { value: "on_hold", label: "On Hold" },
   { value: "incomplete", label: "Incomplete" },
@@ -135,7 +136,9 @@ function TalentProfilesPage({
 
   const filtered = useMemo(() => {
     const list = talent.filter((c) => {
-      if (statusFilter !== "all" && c.status !== statusFilter) {
+      if (statusFilter === "matched") {
+        if (!c.is_matched) return false;
+      } else if (statusFilter !== "all" && c.status !== statusFilter) {
         return false;
       }
       return matchesKeyword(keyword, [
@@ -243,6 +246,8 @@ function TalentProfilesPage({
                 has_talent_profile: false,
                 headline: null,
                 status: "incomplete",
+                is_matched: false,
+                has_ai_match: false,
                 global_city: null,
                 global_country: null,
                 timezone: null,
@@ -331,6 +336,18 @@ function TalentProfilesPage({
                         : "Onboarding not started")}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {c.is_matched && (
+                      <Badge
+                        variant="secondary"
+                        className={
+                          c.has_ai_match
+                            ? "border border-[#E87A5D]/50 bg-[#E87A5D]/15 text-[#E87A5D]"
+                            : "border border-[#2B5B84]/30 bg-[#2B5B84]/10 text-[#2B5B84]"
+                        }
+                      >
+                        {c.has_ai_match ? "Matched · AI" : "Matched"}
+                      </Badge>
+                    )}
                     <Badge
                       variant={
                         c.status === "actively_looking"
@@ -388,6 +405,29 @@ function TalentProfilesPage({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selected.is_matched ? "default" : "outline"}
+                    disabled
+                    title={
+                      selected.has_ai_match
+                        ? "Matched by AI to a job opening"
+                        : selected.is_matched
+                          ? "Matched to a job opening"
+                          : "Turns on when this talent is matched to a job"
+                    }
+                    aria-pressed={selected.is_matched}
+                    className={
+                      selected.has_ai_match
+                        ? "border border-[#E87A5D] bg-[#E87A5D] text-white opacity-100 disabled:opacity-100"
+                        : selected.is_matched
+                          ? "bg-[#2B5B84] text-white opacity-100 disabled:opacity-100"
+                          : "opacity-60"
+                    }
+                  >
+                    {selected.has_ai_match ? "Matched · AI" : "Matched"}
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
