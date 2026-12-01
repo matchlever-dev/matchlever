@@ -22,6 +22,8 @@ export type AdminReferenceRow = {
   authenticity_flags: string[];
   status: string;
   lowTrust: boolean;
+  /** Last successful resend of the invite/reminder email; null if never resent. */
+  last_resent_at: string | null;
 };
 
 export type AdminTalentRow = {
@@ -50,6 +52,8 @@ export type AdminTalentRow = {
   email: string | null;
   full_name: string | null;
   linkedin_url: string | null;
+  /** Prefer talent_profiles.created_at; fall back to user_profiles.created_at. */
+  created_at: string;
   updated_at: string;
   /** Mean authenticity score across scored references; null if none scored. */
   avg_authenticity_score: number | null;
@@ -203,6 +207,7 @@ export type AdminJobOpeningRow = {
   global_city: string | null;
   pay_type?: string | null;
   min_salary: number | null;
+  created_at: string;
   updated_at: string;
 };
 
@@ -318,6 +323,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     email: "sam.talent@example.com",
     full_name: "Sam Patel",
     linkedin_url: "https://www.linkedin.com/in/sam-patel",
+    created_at: "2026-06-12T15:30:00.000Z",
     updated_at: "2026-07-20T16:00:00.000Z",
     avg_authenticity_score: 65,
     references: [
@@ -331,6 +337,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
         authenticity_flags: [],
         status: "verified",
         lowTrust: false,
+        last_resent_at: null,
       },
       {
         id: "ref-b",
@@ -342,6 +349,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
         authenticity_flags: ["linkedin_mismatch", "tenure_gap"],
         status: "verified",
         lowTrust: true,
+        last_resent_at: "2026-07-05T14:20:00.000Z",
       },
     ],
     missing: { resume: false, profile: false, references: true },
@@ -367,6 +375,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     email: "taylor@example.com",
     full_name: "Taylor Nguyen",
     linkedin_url: "https://www.linkedin.com/in/taylor-nguyen",
+    created_at: "2026-07-01T11:00:00.000Z",
     updated_at: "2026-07-10T09:00:00.000Z",
     avg_authenticity_score: null,
     references: [
@@ -380,6 +389,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
         authenticity_flags: ["awaiting_linkedin"],
         status: "pending",
         lowTrust: true,
+        last_resent_at: "2026-07-08T16:45:00.000Z",
       },
     ],
     missing: { resume: false, profile: false, references: true },
@@ -404,6 +414,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     email: "riley@example.com",
     full_name: "Riley Chen",
     linkedin_url: null,
+    created_at: "2026-07-08T08:45:00.000Z",
     updated_at: "2026-07-28T12:00:00.000Z",
     avg_authenticity_score: null,
     references: [],
@@ -429,6 +440,7 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     email: "morgan@example.com",
     full_name: "Morgan Ellis",
     linkedin_url: null,
+    created_at: "2026-08-01T08:00:00.000Z",
     updated_at: "2026-08-01T08:00:00.000Z",
     avg_authenticity_score: null,
     references: [],
@@ -561,6 +573,7 @@ export const DEMO_ADMIN_JOB_OPENINGS: AdminJobOpeningRow[] = [
     global_city: "Austin",
     pay_type: "annual",
     min_salary: 180000,
+    created_at: "2026-07-10T10:00:00.000Z",
     updated_at: "2026-07-18T12:00:00.000Z",
   },
   {
@@ -579,6 +592,7 @@ export const DEMO_ADMIN_JOB_OPENINGS: AdminJobOpeningRow[] = [
     global_city: "Austin",
     pay_type: "annual",
     min_salary: 160000,
+    created_at: "2026-07-05T09:00:00.000Z",
     updated_at: "2026-07-12T09:30:00.000Z",
   },
 ];

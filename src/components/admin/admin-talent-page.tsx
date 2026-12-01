@@ -58,6 +58,29 @@ function statusLabel(status: string) {
 
 type AdminTalentStatus = "actively_looking" | "on_hold" | "matched";
 
+function formatAdminDate(value: string | null | undefined) {
+  if (!value) return "—";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+    }).format(new Date(value));
+  } catch {
+    return value;
+  }
+}
+
+function formatAdminDateTime(value: string | null | undefined) {
+  if (!value) return "—";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(value));
+  } catch {
+    return value;
+  }
+}
+
 function formatLocationPreference(modes: string[]) {
   const known = LOCATION_MODES.filter((mode) => modes.includes(mode.value)).map(
     (mode) => mode.label
@@ -179,8 +202,8 @@ function TalentProfilesPage({
           { sensitivity: "base" }
         );
       }
-      // Most Recent
-      return b.updated_at.localeCompare(a.updated_at);
+      // Most Recent — creation date, not updated_at
+      return b.created_at.localeCompare(a.created_at);
     });
   }, [talent, keyword, sort, statusFilter]);
 
@@ -373,6 +396,9 @@ function TalentProfilesPage({
                       /{REQUIRED_VERIFIED_REFERENCES}
                     </span>
                   </div>
+                  <p className="mt-1 text-[11px] text-[#5B616B]">
+                    Created {formatAdminDate(c.created_at)}
+                  </p>
                   {missing.length > 0 && (
                     <p className="mt-1.5 text-[11px] text-[#E87A5D]">
                       Missing: {missing.join(", ")}
@@ -646,9 +672,16 @@ function ReferenceCard({ refRow }: { refRow: AdminReferenceRow }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastResentAt, setLastResentAt] = useState<string | null>(
+    refRow.last_resent_at
+  );
   const verified = refRow.status === "verified";
   const referrerName = refRow.reference_name || refRow.reference_email;
   const relationship = relationshipLabel(refRow.relationship);
+
+  useEffect(() => {
+    setLastResentAt(refRow.last_resent_at);
+  }, [refRow.last_resent_at]);
 
   async function resend() {
     setBusy(true);
@@ -662,6 +695,11 @@ function ReferenceCard({ refRow }: { refRow: AdminReferenceRow }) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Resend failed");
+      if (typeof json.last_resent_at === "string") {
+        setLastResentAt(json.last_resent_at);
+      } else {
+        setLastResentAt(new Date().toISOString());
+      }
       setMessage(
         json.demo
           ? "Demo: reminder logged (add RESEND_API_KEY to send for real)."
@@ -733,6 +771,9 @@ function ReferenceCard({ refRow }: { refRow: AdminReferenceRow }) {
           <Send className="size-3.5" />
           {busy ? "Sending…" : "Resend Email"}
         </Button>
+        <p className="text-[11px] text-[#5B616B]">
+          Last resent {formatAdminDateTime(lastResentAt)}
+        </p>
         {verified && (
           <p className="text-[11px] text-[#5B616B]">Already verified</p>
         )}
