@@ -15,6 +15,7 @@ import {
   type AdminTalentRow,
   type AdminReferenceRow,
 } from "@/lib/admin/demo";
+import { filterAndRankAdminTalent } from "@/lib/admin/talent-search";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
@@ -35,14 +36,20 @@ function locationModesFromProfile(profile: {
   return [];
 }
 
-export async function GET() {
+function skillsFromJson(value: Json): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(String).filter(Boolean);
+}
+
+export async function GET(request: Request) {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
+  const keyword = new URL(request.url).searchParams.get("q") ?? "";
 
   if (auth.actor.demo) {
     return NextResponse.json({
       demo: true,
-      talent: DEMO_ADMIN_TALENT,
+      talent: filterAndRankAdminTalent(DEMO_ADMIN_TALENT, keyword),
     });
   }
 
@@ -108,9 +115,9 @@ export async function GET() {
   const userIds = (users ?? []).map((u) => u.id);
 
   const profileSelectWithTimezone =
-    "id, user_id, headline, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
   const profileSelectWithoutTimezone =
-    "id, user_id, headline, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
 
   let { data: profiles, error: profilesError } = userIds.length
     ? await supabase
@@ -247,6 +254,8 @@ export async function GET() {
     const base = {
       has_talent_profile: hasProfile,
       headline: profile?.headline ?? null,
+      selected_tagline: profile?.selected_tagline ?? null,
+      verified_skills: skillsFromJson(profile?.verified_skills ?? []),
       global_city: profile?.global_city ?? null,
       global_country: profile?.global_country ?? null,
       work_hours_start: profile?.work_hours_start ?? null,
@@ -262,6 +271,8 @@ export async function GET() {
       user_id: user.id,
       has_talent_profile: hasProfile,
       headline: base.headline,
+      selected_tagline: base.selected_tagline,
+      verified_skills: base.verified_skills,
       status: profile?.status ?? "incomplete",
       is_matched:
         matchFlags.is_matched || profile?.status === "matched",
@@ -315,7 +326,10 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({ demo: false, talent });
+  return NextResponse.json({
+    demo: false,
+    talent: filterAndRankAdminTalent(talent, keyword),
+  });
 }
 
 const actionSchema = z.discriminatedUnion("action", [

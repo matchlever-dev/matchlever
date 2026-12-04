@@ -32,6 +32,8 @@ export type AdminTalentRow = {
   /** False when the user has logged in but never finished creating a talent_profiles row. */
   has_talent_profile: boolean;
   headline: string | null;
+  selected_tagline: string | null;
+  verified_skills: string[];
   status: string;
   /**
    * Derived from match_handshakes — true when this talent has at least one
@@ -306,6 +308,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-2",
     has_talent_profile: true,
     headline: "Staff Platform Engineer",
+    selected_tagline: "Builds resilient ERP integrations and platform APIs at scale.",
+    verified_skills: ["NetSuite", "ERP", "Kafka", "Postgres"],
     status: "matched",
     is_matched: true,
     has_ai_match: false,
@@ -359,6 +363,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-5",
     has_talent_profile: true,
     headline: "Senior Backend Engineer",
+    selected_tagline: "Improves large-scale data systems with pragmatic product sense.",
+    verified_skills: ["Postgres", "Go", "APIs"],
     status: "actively_looking",
     is_matched: false,
     has_ai_match: false,
@@ -399,6 +405,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-6",
     has_talent_profile: true,
     headline: "Product Designer",
+    selected_tagline: null,
+    verified_skills: ["Figma", "Design Systems"],
     status: "matched",
     is_matched: true,
     has_ai_match: true,
@@ -425,6 +433,8 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     user_id: "user-7",
     has_talent_profile: false,
     headline: null,
+    selected_tagline: null,
+    verified_skills: [],
     status: "incomplete",
     is_matched: false,
     has_ai_match: false,

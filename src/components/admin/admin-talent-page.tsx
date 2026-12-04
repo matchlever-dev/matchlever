@@ -14,7 +14,6 @@ import { LOCATION_MODES } from "@/lib/onboarding/schema";
 import { relationshipLabel } from "@/lib/reference/relationship";
 import {
   AdminListControls,
-  matchesKeyword,
   type AdminListSortOption,
 } from "@/components/admin/admin-list-controls";
 import { AdminPortalShell } from "@/components/admin/admin-portal-shell";
@@ -135,11 +134,16 @@ function TalentProfilesPage({
   const [statusFilter, setStatusFilter] = useState("all");
   const [keyword, setKeyword] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (searchKeyword = "", signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/talent");
+      const params = new URLSearchParams();
+      if (searchKeyword.trim()) params.set("q", searchKeyword.trim());
+      const res = await fetch(
+        params.size ? `/api/admin/talent?${params}` : "/api/admin/talent",
+        { signal }
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load talent");
       const list = (json.talent ?? []) as AdminTalentRow[];
@@ -150,32 +154,36 @@ function TalentProfilesPage({
         return list[0]?.id ?? null;
       });
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      void load(keyword, controller.signal);
+    }, keyword.trim() ? 250 : 0);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [keyword, load]);
 
   const filtered = useMemo(() => {
     const list = talent.filter((c) => {
       if (statusFilter !== "all" && c.status !== statusFilter) {
         return false;
       }
-      return matchesKeyword(keyword, [
-        c.full_name,
-        c.email,
-        c.linkedin_url,
-        c.headline,
-        c.global_city,
-        c.global_country,
-        c.sanitized_summary,
-        ...missingLabels(c.missing),
-      ]);
+      return true;
     });
+
+    if (keyword.trim()) return list;
 
     return [...list].sort((a, b) => {
       if (sort === "name") {
@@ -336,7 +344,7 @@ function TalentProfilesPage({
         statusOptions={TALENT_STATUS_OPTIONS}
         keyword={keyword}
         onKeywordChange={setKeyword}
-        keywordPlaceholder="Search name, email, headline, missing items…"
+        keywordPlaceholder="Search name, headline, skills, summary, resume text…"
       />
 
       {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
