@@ -16,6 +16,8 @@ import {
   isMissingTalentHoursJobTypesColumnError,
   normalizeHoursTypes,
   normalizeJobTypes,
+  normalizeLocationModes,
+  trimWorkTime,
 } from "@/lib/onboarding/schema";
 import {
   isMissingTalentPayRangeColumnError,
@@ -68,6 +70,10 @@ export async function GET() {
       pay_hourly_max?: number | null;
       hours_types?: string[] | null;
       job_types?: string[] | null;
+      location_modes?: string[] | null;
+      location_mode?: string | null;
+      work_hours_start?: string | null;
+      work_hours_end?: string | null;
     };
 
     let profile: TalentDashRow | null = null;
@@ -76,7 +82,7 @@ export async function GET() {
       const initial = await supabase
         .from("talent_profiles")
         .select(
-          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, hours_types, job_types"
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, hours_types, job_types, location_modes, location_mode, work_hours_start, work_hours_end"
         )
         .eq("user_id", user.id)
         .maybeSingle();
@@ -88,7 +94,7 @@ export async function GET() {
       const fallback = await supabase
         .from("talent_profiles")
         .select(
-          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max"
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, location_modes, location_mode, work_hours_start, work_hours_end"
         )
         .eq("user_id", user.id)
         .maybeSingle();
@@ -106,7 +112,7 @@ export async function GET() {
       const fallback = await supabase
         .from("talent_profiles")
         .select(
-          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary"
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, location_modes, location_mode, work_hours_start, work_hours_end"
         )
         .eq("user_id", user.id)
         .maybeSingle();
@@ -124,7 +130,7 @@ export async function GET() {
       const fallback = await supabase
         .from("talent_profiles")
         .select(
-          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone_offset, status, raw_resume_text, pay_type, min_salary"
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone_offset, status, raw_resume_text, pay_type, min_salary, location_modes, location_mode, work_hours_start, work_hours_end"
         )
         .eq("user_id", user.id)
         .maybeSingle();
@@ -267,6 +273,15 @@ export async function GET() {
       payAnnualMax: payReq.payAnnualMax,
       payHourlyMin: payReq.payHourlyMin,
       payHourlyMax: payReq.payHourlyMax,
+      locationModes: normalizeLocationModes(
+        profile.location_modes?.length
+          ? profile.location_modes
+          : profile.location_mode
+            ? [profile.location_mode]
+            : null
+      ),
+      workHoursStart: trimWorkTime(profile.work_hours_start) || null,
+      workHoursEnd: trimWorkTime(profile.work_hours_end) || null,
       hoursTypes: normalizeHoursTypes(profile.hours_types),
       jobTypes: normalizeJobTypes(profile.job_types),
       status,

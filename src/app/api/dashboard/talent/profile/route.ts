@@ -8,9 +8,12 @@ import {
 import {
   HOURS_TYPE_VALUES,
   JOB_TYPE_VALUES,
+  LOCATION_MODE_VALUES,
   isMissingTalentHoursJobTypesColumnError,
   normalizeHoursTypes,
   normalizeJobTypes,
+  normalizeLocationModes,
+  normalizeWorkTime,
   omitTalentHoursJobTypesColumns,
   TALENT_HOURS_JOB_TYPES_MIGRATION,
   TIMEZONE_VALUES,
@@ -60,6 +63,15 @@ const editSchema = z
     sanitizedSummary: z.string().trim().max(4000).nullable().optional(),
     rawResumeText: z.string().trim().max(60_000).nullable().optional(),
     yearsExperience: z.number().int().min(0).max(60).nullable().optional(),
+    locationModes: z
+      .array(z.enum(LOCATION_MODE_VALUES))
+      .min(1, "Select at least one location mode"),
+    workHoursStart: z
+      .string()
+      .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Start time is required"),
+    workHoursEnd: z
+      .string()
+      .regex(/^\d{2}:\d{2}(:\d{2})?$/, "End time is required"),
     hoursTypes: z
       .array(z.enum(HOURS_TYPE_VALUES))
       .min(1, "Select Full-Time and/or Part-Time"),
@@ -102,6 +114,7 @@ export async function PATCH(request: Request) {
     }
 
     const timezone = resolveTimezoneId(parsed.data.timezone);
+    const orderedModes = normalizeLocationModes(parsed.data.locationModes);
     const payDb = talentPayRequirementToDb(
       normalizeTalentPayRequirement({
         wantAnnual: parsed.data.wantAnnual,
@@ -120,6 +133,10 @@ export async function PATCH(request: Request) {
       timezone: timezone ? toPostgresText(timezone) : null,
       timezone_offset: timezoneOffsetMinutes(timezone),
       verified_skills: toPostgresStringArray(parsed.data.verifiedSkills),
+      location_modes: orderedModes,
+      location_mode: orderedModes[0],
+      work_hours_start: normalizeWorkTime(parsed.data.workHoursStart),
+      work_hours_end: normalizeWorkTime(parsed.data.workHoursEnd),
       hours_types: normalizeHoursTypes(parsed.data.hoursTypes),
       job_types: normalizeJobTypes(parsed.data.jobTypes),
       ...payDb,

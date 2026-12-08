@@ -14,13 +14,17 @@ import {
 import {
   HOURS_TYPES,
   JOB_TYPES,
+  LOCATION_MODES,
   TIMEZONE_OPTIONS,
   TIMEZONE_VALUES,
   normalizeHoursTypes,
   normalizeJobTypes,
+  normalizeLocationModes,
+  trimWorkTime,
   timezoneOffsetMinutes,
   type HoursTypeValue,
   type JobTypeValue,
+  type LocationModeValue,
 } from "@/lib/onboarding/schema";
 import {
   coerceOptionalPayAmount,
@@ -65,6 +69,11 @@ const editSchema = z
     globalCountry: z.string().trim().min(1).max(80),
     timezone: z.enum(TIMEZONE_VALUES, { error: "Select a timezone" }),
     verifiedSkills: z.string(),
+    locationModes: z
+      .array(z.enum(["remote", "hybrid", "onsite"]))
+      .min(1, "Select at least one location mode"),
+    workHoursStart: z.string().min(1, "Start time is required"),
+    workHoursEnd: z.string().min(1, "End time is required"),
     hoursTypes: z
       .array(z.enum(["full_time", "part_time"]))
       .min(1, "Select Full-Time and/or Part-Time"),
@@ -121,12 +130,22 @@ export function EditProfileModal({
   });
 
   const selectedTagline = watch("selectedTagline");
+  const locationModes = watch("locationModes");
   const hoursTypes = watch("hoursTypes");
   const jobTypes = watch("jobTypes");
+  const timezone = watch("timezone");
   const wantAnnual = watch("wantAnnual");
   const wantHourly = watch("wantHourly");
   const payAnnualMin = watch("payAnnualMin");
   const payHourlyMin = watch("payHourlyMin");
+
+  function toggleLocationMode(value: LocationModeValue) {
+    const next = locationModes.includes(value)
+      ? locationModes.filter((item) => item !== value)
+      : [...locationModes, value];
+    if (next.length === 0) return;
+    setValue("locationModes", next, { shouldValidate: true });
+  }
 
   function toggleHoursType(value: HoursTypeValue) {
     const next = hoursTypes.includes(value)
@@ -261,6 +280,9 @@ export function EditProfileModal({
         globalCountry: values.globalCountry,
         timezone,
         verifiedSkills,
+        locationModes: values.locationModes,
+        workHoursStart: values.workHoursStart,
+        workHoursEnd: values.workHoursEnd,
         hoursTypes: values.hoursTypes,
         jobTypes: values.jobTypes,
         wantAnnual: values.wantAnnual,
@@ -292,6 +314,9 @@ export function EditProfileModal({
       timezoneOffset: offset,
       timezoneLabel: formatTimezoneDisplay(timezone, offset),
       verifiedSkills,
+      locationModes: values.locationModes,
+      workHoursStart: values.workHoursStart,
+      workHoursEnd: values.workHoursEnd,
       hoursTypes: values.hoursTypes,
       jobTypes: values.jobTypes,
       payAnnualMin: values.wantAnnual ? values.payAnnualMin ?? null : null,
@@ -411,6 +436,38 @@ export function EditProfileModal({
             </Field>
           </div>
           <div className="grid gap-2">
+            <Label>Location mode</Label>
+            <p className="text-xs text-[#5B616B]">
+              Onsite, remote, and/or hybrid — select all that apply.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {LOCATION_MODES.map((mode) => {
+                const selected = locationModes.includes(mode.value);
+                return (
+                  <button
+                    key={mode.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleLocationMode(mode.value)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      selected
+                        ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                        : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.locationModes && (
+              <p className="text-xs text-destructive">
+                {errors.locationModes.message}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-2">
             <Label htmlFor="timezone">Timezone</Label>
             <Controller
               control={control}
@@ -439,6 +496,42 @@ export function EditProfileModal({
               </p>
             )}
           </div>
+
+          <div className="grid gap-2">
+            <Label>Working hours</Label>
+            <p className="text-xs text-[#5B616B]">
+              Choose any start and end hour in{" "}
+              {formatTimezoneDisplay(timezone) || "your selected timezone"}.
+              Overnight windows are allowed.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Start" id="workHoursStart">
+                <Input
+                  id="workHoursStart"
+                  type="time"
+                  {...register("workHoursStart")}
+                />
+                {errors.workHoursStart && (
+                  <p className="text-xs text-destructive">
+                    {errors.workHoursStart.message}
+                  </p>
+                )}
+              </Field>
+              <Field label="End" id="workHoursEnd">
+                <Input
+                  id="workHoursEnd"
+                  type="time"
+                  {...register("workHoursEnd")}
+                />
+                {errors.workHoursEnd && (
+                  <p className="text-xs text-destructive">
+                    {errors.workHoursEnd.message}
+                  </p>
+                )}
+              </Field>
+            </div>
+          </div>
+
           <Field label="Verified skills (comma-separated)" id="verifiedSkills">
             <Input
               id="verifiedSkills"
@@ -744,6 +837,9 @@ function toFormValues(data: TalentDashboardData): EditValues {
       (resolveTimezoneId(data.timezone, data.timezoneOffset) as EditValues["timezone"]) ??
       "America/New_York",
     verifiedSkills: data.verifiedSkills.join(", "),
+    locationModes: normalizeLocationModes(data.locationModes),
+    workHoursStart: trimWorkTime(data.workHoursStart) || "09:00",
+    workHoursEnd: trimWorkTime(data.workHoursEnd) || "17:00",
     hoursTypes: normalizeHoursTypes(data.hoursTypes),
     jobTypes: normalizeJobTypes(data.jobTypes),
     wantAnnual: wantAnnual || (!wantAnnual && !wantHourly),

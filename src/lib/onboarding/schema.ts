@@ -89,6 +89,35 @@ export const LOCATION_MODES = [
   { value: "onsite", label: "Onsite" },
 ] as const;
 
+export const LOCATION_MODE_VALUES = ["remote", "hybrid", "onsite"] as const;
+export type LocationModeValue = (typeof LOCATION_MODE_VALUES)[number];
+
+/** Stable order: remote → hybrid → onsite. Defaults to remote when empty. */
+export function normalizeLocationModes(
+  values: string[] | null | undefined
+): LocationModeValue[] {
+  const ordered = LOCATION_MODE_VALUES.filter((value) =>
+    (values ?? []).includes(value)
+  );
+  return ordered.length ? [...ordered] : ["remote"];
+}
+
+/** Accept HH:MM or HH:MM:SS for Postgres `time` columns. */
+export function normalizeWorkTime(value: string): string {
+  if (/^\d{2}:\d{2}$/.test(value)) return `${value}:00`;
+  return value;
+}
+
+/** Trim Postgres time to HH:MM for form controls. */
+export function trimWorkTime(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.slice(0, 5);
+}
+
+/** Migration that drops start < end restriction on talent work hours. */
+export const TALENT_WORK_HOURS_ANY_ORDER_MIGRATION =
+  "20261209000000_talent_work_hours_any_order.sql";
+
 /** Full-Time / Part-Time preferences (multi-select). */
 export const HOURS_TYPE_VALUES = ["full_time", "part_time"] as const;
 export type HoursTypeValue = (typeof HOURS_TYPE_VALUES)[number];

@@ -621,28 +621,39 @@ export function StepPreferences() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="workHoursStart">Work hours start</Label>
-          <Input
-            id="workHoursStart"
-            type="time"
-            {...register("workHoursStart")}
-          />
-          {errors.workHoursStart && (
-            <p className="text-xs text-destructive">
-              {errors.workHoursStart.message}
-            </p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="workHoursEnd">Work hours end</Label>
-          <Input id="workHoursEnd" type="time" {...register("workHoursEnd")} />
-          {errors.workHoursEnd && (
-            <p className="text-xs text-destructive">
-              {errors.workHoursEnd.message}
-            </p>
-          )}
+      <div className="grid gap-2">
+        <Label>Working hours</Label>
+        <p className="text-xs text-[#2A2D34]/60">
+          Choose any start and end hour. Times are in your selected timezone
+          above — overnight windows are allowed.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="workHoursStart">Start</Label>
+            <Input
+              id="workHoursStart"
+              type="time"
+              {...register("workHoursStart")}
+            />
+            {errors.workHoursStart && (
+              <p className="text-xs text-destructive">
+                {errors.workHoursStart.message}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="workHoursEnd">End</Label>
+            <Input
+              id="workHoursEnd"
+              type="time"
+              {...register("workHoursEnd")}
+            />
+            {errors.workHoursEnd && (
+              <p className="text-xs text-destructive">
+                {errors.workHoursEnd.message}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

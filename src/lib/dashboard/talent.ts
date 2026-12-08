@@ -49,6 +49,9 @@ export type TalentDashboardData = {
   payAnnualMax: number | null;
   payHourlyMin: number | null;
   payHourlyMax: number | null;
+  locationModes: string[];
+  workHoursStart: string | null;
+  workHoursEnd: string | null;
   hoursTypes: string[];
   jobTypes: string[];
   status: TalentAvailability;
@@ -113,6 +116,9 @@ export const DEMO_TALENT_DASHBOARD: TalentDashboardData = {
   payAnnualMax: 200000,
   payHourlyMin: null,
   payHourlyMax: null,
+  locationModes: ["remote", "hybrid"],
+  workHoursStart: "09:00",
+  workHoursEnd: "17:00",
   hoursTypes: ["full_time"],
   jobTypes: ["employee", "contract"],
   status: "on_hold",

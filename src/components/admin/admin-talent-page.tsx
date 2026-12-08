@@ -9,13 +9,27 @@ import { SUPERUSER_LINKS } from "@/lib/admin/superuser-nav";
 import {
   REQUIRED_VERIFIED_REFERENCES,
   formatTimezoneDisplay,
+  resolveTimezoneId,
 } from "@/lib/dashboard/talent";
 import {
+  HOURS_TYPES,
+  JOB_TYPES,
+  LOCATION_MODES,
+  TIMEZONE_OPTIONS,
   formatHoursTypes,
   formatJobTypes,
-  LOCATION_MODES,
+  normalizeHoursTypes,
+  normalizeJobTypes,
+  normalizeLocationModes,
+  trimWorkTime,
+  type HoursTypeValue,
+  type JobTypeValue,
+  type LocationModeValue,
 } from "@/lib/onboarding/schema";
 import {
+  DEFAULT_ANNUAL_PAY,
+  DEFAULT_HOURLY_PAY,
+  coerceOptionalPayAmount,
   formatTalentPayRequirement,
   talentPayRequirementFromRow,
 } from "@/lib/pay";
@@ -29,6 +43,15 @@ import { PortalShell } from "@/components/admin/portal-shell";
 import { ReferrerLinkedInLink } from "@/components/reference/referrer-linkedin-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TALENT_STATUS_OPTIONS = [
@@ -160,6 +183,7 @@ export function AdminTalentsPage() {
       links={ADMIN_LINKS}
       accent="admin"
       allowDelete
+      allowEditPreferences
     />
   );
 }
@@ -171,6 +195,7 @@ export function SuperuserTalentPage() {
       links={SUPERUSER_LINKS}
       accent="superuser"
       allowDelete={false}
+      allowEditPreferences={false}
     />
   );
 }
@@ -180,11 +205,13 @@ function TalentProfilesPage({
   links,
   accent,
   allowDelete,
+  allowEditPreferences,
 }: {
   portalTitle: string;
   links: readonly { href: string; label: string }[];
   accent: "admin" | "superuser";
   allowDelete: boolean;
+  allowEditPreferences: boolean;
 }) {
   const [talent, setTalent] = useState<AdminTalentRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -637,6 +664,20 @@ function TalentProfilesPage({
                       To Be Completed — this user has not finished onboarding,
                       so there is no talent profile yet.
                     </p>
+                  ) : allowEditPreferences ? (
+                    <LocationPayHoursEditor
+                      talent={selected}
+                      busy={busy}
+                      onBusy={setBusy}
+                      onError={setError}
+                      onSaved={(patch) => {
+                        setTalent((prev) =>
+                          prev.map((row) =>
+                            row.id === selected.id ? { ...row, ...patch } : row
+                          )
+                        );
+                      }}
+                    />
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <AuditBlock title="Pay requirement">
@@ -683,6 +724,17 @@ function TalentProfilesPage({
                           {selected.work_hours_start && selected.work_hours_end
                             ? `${selected.work_hours_start.slice(0, 5)} – ${selected.work_hours_end.slice(0, 5)}`
                             : "To Be Completed"}
+                        </p>
+                        <p className="mt-1 text-xs text-[#5B616B]">
+                          Times are in the talent&apos;s selected timezone
+                          {selected.timezone == null &&
+                          selected.timezone_offset == null
+                            ? ""
+                            : ` (${formatTimezoneDisplay(
+                                selected.timezone,
+                                selected.timezone_offset
+                              )})`}
+                          .
                         </p>
                       </AuditBlock>
                       <AuditBlock title="Onsite / Remote / Hybrid">
@@ -902,6 +954,544 @@ function EmptyReferenceSlot({ slotNumber }: { slotNumber: number }) {
         Reference {slotNumber}
       </p>
       <p className="mt-2 text-sm text-[#5B616B]">To Be Completed</p>
+    </div>
+  );
+}
+
+type LocationPayHoursForm = {
+  globalCity: string;
+  globalCountry: string;
+  timezone: string;
+  workHoursStart: string;
+  workHoursEnd: string;
+  locationModes: LocationModeValue[];
+  hoursTypes: HoursTypeValue[];
+  jobTypes: JobTypeValue[];
+  wantAnnual: boolean;
+  wantHourly: boolean;
+  payAnnualMin: number | null;
+  payAnnualMax: number | null;
+  payHourlyMin: number | null;
+  payHourlyMax: number | null;
+};
+
+function formFromTalent(talent: AdminTalentRow): LocationPayHoursForm {
+  const pay = talentPayRequirementFromRow({
+    pay_annual_min: talent.pay_annual_min,
+    pay_annual_max: talent.pay_annual_max,
+    pay_hourly_min: talent.pay_hourly_min,
+    pay_hourly_max: talent.pay_hourly_max,
+    pay_type: talent.pay_type,
+    min_salary: talent.min_salary,
+  });
+  const wantAnnual = pay.payAnnualMin != null || pay.payAnnualMax != null;
+  const wantHourly = pay.payHourlyMin != null || pay.payHourlyMax != null;
+  return {
+    globalCity: talent.global_city ?? "",
+    globalCountry: talent.global_country ?? "",
+    timezone:
+      resolveTimezoneId(talent.timezone, talent.timezone_offset) ??
+      "America/New_York",
+    workHoursStart: trimWorkTime(talent.work_hours_start) || "09:00",
+    workHoursEnd: trimWorkTime(talent.work_hours_end) || "17:00",
+    locationModes: normalizeLocationModes(talent.location_modes),
+    hoursTypes: normalizeHoursTypes(talent.hours_types),
+    jobTypes: normalizeJobTypes(talent.job_types),
+    wantAnnual: wantAnnual || (!wantAnnual && !wantHourly),
+    wantHourly,
+    payAnnualMin:
+      pay.payAnnualMin ??
+      (wantAnnual || (!wantAnnual && !wantHourly) ? DEFAULT_ANNUAL_PAY : null),
+    payAnnualMax: pay.payAnnualMax,
+    payHourlyMin: pay.payHourlyMin,
+    payHourlyMax: pay.payHourlyMax,
+  };
+}
+
+function LocationPayHoursEditor({
+  talent,
+  busy,
+  onBusy,
+  onError,
+  onSaved,
+}: {
+  talent: AdminTalentRow;
+  busy: boolean;
+  onBusy: (next: boolean) => void;
+  onError: (message: string | null) => void;
+  onSaved: (patch: Partial<AdminTalentRow>) => void;
+}) {
+  const [form, setForm] = useState<LocationPayHoursForm>(() =>
+    formFromTalent(talent)
+  );
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setForm(formFromTalent(talent));
+    setSaveMessage(null);
+  }, [talent]);
+
+  function toggleLocationMode(value: LocationModeValue) {
+    setForm((prev) => {
+      const next = prev.locationModes.includes(value)
+        ? prev.locationModes.filter((mode) => mode !== value)
+        : [...prev.locationModes, value];
+      if (next.length === 0) return prev;
+      return { ...prev, locationModes: normalizeLocationModes(next) };
+    });
+  }
+
+  function toggleHoursType(value: HoursTypeValue) {
+    setForm((prev) => {
+      const next = prev.hoursTypes.includes(value)
+        ? prev.hoursTypes.filter((item) => item !== value)
+        : [...prev.hoursTypes, value];
+      if (next.length === 0) return prev;
+      return { ...prev, hoursTypes: normalizeHoursTypes(next) };
+    });
+  }
+
+  function toggleJobType(value: JobTypeValue) {
+    setForm((prev) => {
+      const next = prev.jobTypes.includes(value)
+        ? prev.jobTypes.filter((item) => item !== value)
+        : [...prev.jobTypes, value];
+      if (next.length === 0) return prev;
+      return { ...prev, jobTypes: normalizeJobTypes(next) };
+    });
+  }
+
+  async function onSave() {
+    onBusy(true);
+    onError(null);
+    setSaveMessage(null);
+    try {
+      const res = await fetch("/api/admin/talent", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_location_pay_hours",
+          talentId: talent.id,
+          globalCity: form.globalCity.trim(),
+          globalCountry: form.globalCountry.trim(),
+          timezone: form.timezone,
+          workHoursStart: form.workHoursStart,
+          workHoursEnd: form.workHoursEnd,
+          locationModes: form.locationModes,
+          hoursTypes: form.hoursTypes,
+          jobTypes: form.jobTypes,
+          wantAnnual: form.wantAnnual,
+          wantHourly: form.wantHourly,
+          payAnnualMin: form.wantAnnual ? form.payAnnualMin : null,
+          payAnnualMax: form.wantAnnual ? form.payAnnualMax : null,
+          payHourlyMin: form.wantHourly ? form.payHourlyMin : null,
+          payHourlyMax: form.wantHourly ? form.payHourlyMax : null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Unable to save Location, Pay & Hours");
+      }
+      const saved = json.locationPayHours as
+        | Partial<AdminTalentRow>
+        | undefined;
+      if (saved) {
+        onSaved({
+          global_city: saved.global_city ?? form.globalCity.trim(),
+          global_country: saved.global_country ?? form.globalCountry.trim(),
+          timezone: saved.timezone ?? form.timezone,
+          timezone_offset:
+            typeof saved.timezone_offset === "number"
+              ? saved.timezone_offset
+              : talent.timezone_offset,
+          work_hours_start:
+            saved.work_hours_start ?? `${form.workHoursStart}:00`.slice(0, 8),
+          work_hours_end:
+            saved.work_hours_end ?? `${form.workHoursEnd}:00`.slice(0, 8),
+          location_modes: Array.isArray(saved.location_modes)
+            ? saved.location_modes
+            : form.locationModes,
+          hours_types: Array.isArray(saved.hours_types)
+            ? saved.hours_types
+            : form.hoursTypes,
+          job_types: Array.isArray(saved.job_types)
+            ? saved.job_types
+            : form.jobTypes,
+          pay_annual_min:
+            saved.pay_annual_min !== undefined
+              ? saved.pay_annual_min
+              : form.wantAnnual
+                ? form.payAnnualMin
+                : null,
+          pay_annual_max:
+            saved.pay_annual_max !== undefined
+              ? saved.pay_annual_max
+              : form.wantAnnual
+                ? form.payAnnualMax
+                : null,
+          pay_hourly_min:
+            saved.pay_hourly_min !== undefined
+              ? saved.pay_hourly_min
+              : form.wantHourly
+                ? form.payHourlyMin
+                : null,
+          pay_hourly_max:
+            saved.pay_hourly_max !== undefined
+              ? saved.pay_hourly_max
+              : form.wantHourly
+                ? form.payHourlyMax
+                : null,
+          pay_type:
+            saved.pay_type !== undefined
+              ? saved.pay_type
+              : form.wantHourly && !form.wantAnnual
+                ? "hourly"
+                : "annual",
+          min_salary:
+            saved.min_salary !== undefined ? saved.min_salary : talent.min_salary,
+        });
+      } else {
+        // Demo mode: apply form values locally.
+        onSaved({
+          global_city: form.globalCity.trim(),
+          global_country: form.globalCountry.trim(),
+          timezone: form.timezone,
+          work_hours_start: form.workHoursStart,
+          work_hours_end: form.workHoursEnd,
+          location_modes: form.locationModes,
+          hours_types: form.hoursTypes,
+          job_types: form.jobTypes,
+          pay_annual_min: form.wantAnnual ? form.payAnnualMin : null,
+          pay_annual_max: form.wantAnnual ? form.payAnnualMax : null,
+          pay_hourly_min: form.wantHourly ? form.payHourlyMin : null,
+          pay_hourly_max: form.wantHourly ? form.payHourlyMax : null,
+        });
+      }
+      setSaveMessage("Saved Location, Pay & Hours.");
+    } catch (err) {
+      onError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save Location, Pay & Hours"
+      );
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  const timezoneLabel = formatTimezoneDisplay(form.timezone);
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-[#5B616B]">
+        Admin can update any Location, Pay &amp; Hours setting. All selected
+        Onsite / Remote / Hybrid values are kept.
+      </p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="admin-global-city">Closest city</Label>
+          <Input
+            id="admin-global-city"
+            value={form.globalCity}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, globalCity: e.target.value }))
+            }
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="admin-global-country">Country</Label>
+          <Input
+            id="admin-global-country"
+            value={form.globalCountry}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, globalCountry: e.target.value }))
+            }
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Onsite / Remote / Hybrid</Label>
+        <p className="text-xs text-[#5B616B]">Select all that apply.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {LOCATION_MODES.map((mode) => {
+            const selected = form.locationModes.includes(mode.value);
+            return (
+              <button
+                key={mode.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleLocationMode(mode.value)}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                  selected
+                    ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                    : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                }`}
+              >
+                {mode.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-[#5B616B]">
+          Selected: {formatLocationPreference(form.locationModes)}
+        </p>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="admin-timezone">Timezone</Label>
+        <Select
+          value={form.timezone}
+          onValueChange={(value) => {
+            if (!value) return;
+            setForm((prev) => ({ ...prev, timezone: value }));
+          }}
+        >
+          <SelectTrigger id="admin-timezone" className="w-full min-w-0">
+            <SelectValue placeholder="Select timezone" />
+          </SelectTrigger>
+          <SelectContent>
+            {TIMEZONE_OPTIONS.map((tz) => (
+              <SelectItem key={tz.value} value={tz.value}>
+                {tz.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Working hours</Label>
+        <p className="text-xs text-[#5B616B]">
+          Choose any start and end hour. Times are in the talent&apos;s selected
+          timezone ({timezoneLabel}). Overnight windows are allowed.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="admin-work-start">Start</Label>
+            <Input
+              id="admin-work-start"
+              type="time"
+              value={form.workHoursStart}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  workHoursStart: e.target.value,
+                }))
+              }
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="admin-work-end">End</Label>
+            <Input
+              id="admin-work-end"
+              type="time"
+              value={form.workHoursEnd}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, workHoursEnd: e.target.value }))
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Hours</Label>
+        <div className="grid grid-cols-2 gap-2">
+          {HOURS_TYPES.map((option) => {
+            const selected = form.hoursTypes.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleHoursType(option.value)}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                  selected
+                    ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                    : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Job type</Label>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {JOB_TYPES.map((option) => {
+            const selected = form.jobTypes.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleJobType(option.value)}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                  selected
+                    ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                    : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid gap-3 rounded-lg border border-[#2B5B84]/15 bg-[#F8F9FA] p-3">
+        <div className="grid gap-1">
+          <Label>Pay requirement</Label>
+          <p className="text-xs text-[#5B616B]">
+            Annual and/or hourly range used for matching.
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            aria-pressed={form.wantAnnual}
+            onClick={() =>
+              setForm((prev) => ({
+                ...prev,
+                wantAnnual: !prev.wantAnnual,
+                payAnnualMin:
+                  !prev.wantAnnual && prev.payAnnualMin == null
+                    ? DEFAULT_ANNUAL_PAY
+                    : prev.wantAnnual
+                      ? null
+                      : prev.payAnnualMin,
+                payAnnualMax: !prev.wantAnnual ? prev.payAnnualMax : null,
+              }))
+            }
+            className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+              form.wantAnnual
+                ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+            }`}
+          >
+            Annual salary
+          </button>
+          <button
+            type="button"
+            aria-pressed={form.wantHourly}
+            onClick={() =>
+              setForm((prev) => ({
+                ...prev,
+                wantHourly: !prev.wantHourly,
+                payHourlyMin:
+                  !prev.wantHourly && prev.payHourlyMin == null
+                    ? DEFAULT_HOURLY_PAY
+                    : prev.wantHourly
+                      ? null
+                      : prev.payHourlyMin,
+                payHourlyMax: !prev.wantHourly ? prev.payHourlyMax : null,
+              }))
+            }
+            className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+              form.wantHourly
+                ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+            }`}
+          >
+            Hourly rate
+          </button>
+        </div>
+        {form.wantAnnual ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="admin-pay-annual-min">Annual min (USD)</Label>
+              <Input
+                id="admin-pay-annual-min"
+                type="number"
+                min={1}
+                step={1000}
+                value={form.payAnnualMin ?? ""}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    payAnnualMin:
+                      coerceOptionalPayAmount(e.target.value) ?? null,
+                  }))
+                }
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="admin-pay-annual-max">Annual max (optional)</Label>
+              <Input
+                id="admin-pay-annual-max"
+                type="number"
+                min={1}
+                step={1000}
+                value={form.payAnnualMax ?? ""}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    payAnnualMax:
+                      coerceOptionalPayAmount(e.target.value) ?? null,
+                  }))
+                }
+              />
+            </div>
+          </div>
+        ) : null}
+        {form.wantHourly ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="admin-pay-hourly-min">Hourly min (USD)</Label>
+              <Input
+                id="admin-pay-hourly-min"
+                type="number"
+                min={1}
+                step={1}
+                value={form.payHourlyMin ?? ""}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    payHourlyMin:
+                      coerceOptionalPayAmount(e.target.value) ?? null,
+                  }))
+                }
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="admin-pay-hourly-max">Hourly max (optional)</Label>
+              <Input
+                id="admin-pay-hourly-max"
+                type="number"
+                min={1}
+                step={1}
+                value={form.payHourlyMax ?? ""}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    payHourlyMax:
+                      coerceOptionalPayAmount(e.target.value) ?? null,
+                  }))
+                }
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          disabled={busy}
+          className="bg-[#2B5B84] text-white hover:bg-[#244e71]"
+          onClick={() => void onSave()}
+        >
+          {busy ? "Saving…" : "Save Location, Pay & Hours"}
+        </Button>
+        {saveMessage ? (
+          <p className="text-xs text-[#2B5B84]">{saveMessage}</p>
+        ) : null}
+      </div>
     </div>
   );
 }
