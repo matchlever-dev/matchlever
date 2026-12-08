@@ -16,6 +16,15 @@ import {
   type AdminReferenceRow,
 } from "@/lib/admin/demo";
 import { filterAndRankAdminTalent } from "@/lib/admin/talent-search";
+import {
+  isMissingTalentHoursJobTypesColumnError,
+  normalizeHoursTypes,
+  normalizeJobTypes,
+} from "@/lib/onboarding/schema";
+import {
+  isMissingTalentPayRangeColumnError,
+  talentPayRequirementFromRow,
+} from "@/lib/pay";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
@@ -114,30 +123,129 @@ export async function GET(request: Request) {
 
   const userIds = (users ?? []).map((u) => u.id);
 
-  const profileSelectWithTimezone =
-    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
+  type AdminTalentProfileRow = {
+    id: string;
+    user_id: string;
+    headline: string | null;
+    selected_tagline: string | null;
+    verified_skills: Json;
+    status: string;
+    global_city: string | null;
+    global_country: string | null;
+    timezone: string | null;
+    timezone_offset: number | null;
+    work_hours_start: string | null;
+    work_hours_end: string | null;
+    location_modes: string[] | null;
+    location_mode: string | null;
+    hours_types: string[] | null;
+    job_types: string[] | null;
+    pay_type: string | null;
+    min_salary: number | null;
+    pay_annual_min: number | null;
+    pay_annual_max: number | null;
+    pay_hourly_min: number | null;
+    pay_hourly_max: number | null;
+    raw_resume_text: string | null;
+    sanitized_summary: string | null;
+    created_at: string;
+    updated_at: string;
+  };
+
+  const profileSelectFull =
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, hours_types, job_types, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, raw_resume_text, sanitized_summary, created_at, updated_at";
+  const profileSelectWithoutHoursJob =
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, raw_resume_text, sanitized_summary, created_at, updated_at";
+  const profileSelectWithoutPayRanges =
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, pay_type, min_salary, raw_resume_text, sanitized_summary, created_at, updated_at";
   const profileSelectWithoutTimezone =
-    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, raw_resume_text, sanitized_summary, created_at, updated_at";
+    "id, user_id, headline, selected_tagline, verified_skills, status, global_city, global_country, timezone_offset, work_hours_start, work_hours_end, location_modes, location_mode, pay_type, min_salary, raw_resume_text, sanitized_summary, created_at, updated_at";
 
-  let { data: profiles, error: profilesError } = userIds.length
-    ? await supabase
+  let profiles: AdminTalentProfileRow[] = [];
+  let profilesError: { message: string } | null = null;
+
+  if (userIds.length) {
+    const initial = await supabase
+      .from("talent_profiles")
+      .select(profileSelectFull)
+      .in("user_id", userIds);
+    profiles = (initial.data as AdminTalentProfileRow[] | null) ?? [];
+    profilesError = initial.error;
+
+    if (isMissingTalentHoursJobTypesColumnError(profilesError?.message)) {
+      const fallback = await supabase
         .from("talent_profiles")
-        .select(profileSelectWithTimezone)
-        .in("user_id", userIds)
-    : { data: [] as never[], error: null };
+        .select(profileSelectWithoutHoursJob)
+        .in("user_id", userIds);
+      profiles = ((fallback.data ?? []) as Omit<
+        AdminTalentProfileRow,
+        "hours_types" | "job_types"
+      >[]).map((profile) => ({
+        ...profile,
+        hours_types: null,
+        job_types: null,
+      }));
+      profilesError = fallback.error;
+    }
 
-  if (profilesError?.message?.includes("timezone")) {
-    const fallback = userIds.length
-      ? await supabase
-          .from("talent_profiles")
-          .select(profileSelectWithoutTimezone)
-          .in("user_id", userIds)
-      : { data: [] as never[], error: null };
-    profiles = (fallback.data ?? []).map((profile) => ({
-      ...profile,
-      timezone: null as string | null,
-    }));
-    profilesError = fallback.error;
+    if (isMissingTalentPayRangeColumnError(profilesError?.message)) {
+      const fallback = await supabase
+        .from("talent_profiles")
+        .select(profileSelectWithoutPayRanges)
+        .in("user_id", userIds);
+      profiles = ((fallback.data ?? []) as Array<
+        Omit<
+          AdminTalentProfileRow,
+          | "hours_types"
+          | "job_types"
+          | "pay_annual_min"
+          | "pay_annual_max"
+          | "pay_hourly_min"
+          | "pay_hourly_max"
+        > & {
+          hours_types?: string[] | null;
+          job_types?: string[] | null;
+        }
+      >).map((profile) => ({
+        ...profile,
+        hours_types: profile.hours_types ?? null,
+        job_types: profile.job_types ?? null,
+        pay_annual_min: null,
+        pay_annual_max: null,
+        pay_hourly_min: null,
+        pay_hourly_max: null,
+      }));
+      profilesError = fallback.error;
+    }
+
+    if (profilesError?.message?.includes("timezone")) {
+      const fallback = await supabase
+        .from("talent_profiles")
+        .select(profileSelectWithoutTimezone)
+        .in("user_id", userIds);
+      profiles = ((fallback.data ?? []) as Array<
+        Omit<
+          AdminTalentProfileRow,
+          | "timezone"
+          | "hours_types"
+          | "job_types"
+          | "pay_annual_min"
+          | "pay_annual_max"
+          | "pay_hourly_min"
+          | "pay_hourly_max"
+        >
+      >).map((profile) => ({
+        ...profile,
+        timezone: null,
+        hours_types: null,
+        job_types: null,
+        pay_annual_min: null,
+        pay_annual_max: null,
+        pay_hourly_min: null,
+        pay_hourly_max: null,
+      }));
+      profilesError = fallback.error;
+    }
   }
 
   if (profilesError) {
@@ -251,6 +359,14 @@ export async function GET(request: Request) {
         }
       : { is_matched: false, has_ai_match: false };
     const hasProfile = Boolean(profile);
+    const payReq = talentPayRequirementFromRow({
+      pay_annual_min: profile?.pay_annual_min ?? null,
+      pay_annual_max: profile?.pay_annual_max ?? null,
+      pay_hourly_min: profile?.pay_hourly_min ?? null,
+      pay_hourly_max: profile?.pay_hourly_max ?? null,
+      pay_type: profile?.pay_type ?? null,
+      min_salary: profile?.min_salary ?? null,
+    });
     const base = {
       has_talent_profile: hasProfile,
       headline: profile?.headline ?? null,
@@ -284,6 +400,20 @@ export async function GET(request: Request) {
       work_hours_start: base.work_hours_start,
       work_hours_end: base.work_hours_end,
       location_modes: locationModesFromProfile(profile),
+      hours_types:
+        Array.isArray(profile?.hours_types) && profile.hours_types.length
+          ? normalizeHoursTypes(profile.hours_types)
+          : [],
+      job_types:
+        Array.isArray(profile?.job_types) && profile.job_types.length
+          ? normalizeJobTypes(profile.job_types)
+          : [],
+      pay_annual_min: payReq.payAnnualMin,
+      pay_annual_max: payReq.payAnnualMax,
+      pay_hourly_min: payReq.payHourlyMin,
+      pay_hourly_max: payReq.payHourlyMax,
+      pay_type: profile?.pay_type ?? null,
+      min_salary: profile?.min_salary ?? null,
       raw_resume_text: base.raw_resume_text,
       sanitized_summary: base.sanitized_summary,
       email: user.email,

@@ -49,6 +49,14 @@ export type AdminTalentRow = {
   work_hours_start: string | null;
   work_hours_end: string | null;
   location_modes: string[];
+  hours_types: string[];
+  job_types: string[];
+  pay_annual_min: number | null;
+  pay_annual_max: number | null;
+  pay_hourly_min: number | null;
+  pay_hourly_max: number | null;
+  pay_type: string | null;
+  min_salary: number | null;
   raw_resume_text: string | null;
   sanitized_summary: string | null;
   email: string | null;
@@ -320,6 +328,14 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     work_hours_start: "09:00:00",
     work_hours_end: "17:00:00",
     location_modes: ["remote", "hybrid"],
+    hours_types: ["full_time"],
+    job_types: ["employee", "contract"],
+    pay_annual_min: 160000,
+    pay_annual_max: 200000,
+    pay_hourly_min: null,
+    pay_hourly_max: null,
+    pay_type: "annual",
+    min_salary: 160000,
     raw_resume_text:
       "Sam Patel\nsam.talent@example.com\n+1 512-555-0199\nBuilt Kafka pipelines at Acme…",
     sanitized_summary:
@@ -375,6 +391,14 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     work_hours_start: "10:00:00",
     work_hours_end: "18:00:00",
     location_modes: ["onsite"],
+    hours_types: ["full_time", "part_time"],
+    job_types: ["employee"],
+    pay_annual_min: null,
+    pay_annual_max: null,
+    pay_hourly_min: 85,
+    pay_hourly_max: 110,
+    pay_type: "hourly",
+    min_salary: 85,
     raw_resume_text: "Resume PDF extract with personal identifiers…",
     sanitized_summary:
       "Backend engineer specializing in Postgres performance and API design.",
@@ -417,6 +441,14 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     work_hours_start: "09:00:00",
     work_hours_end: "17:00:00",
     location_modes: ["remote"],
+    hours_types: ["part_time"],
+    job_types: ["contract", "temporary"],
+    pay_annual_min: 120000,
+    pay_annual_max: null,
+    pay_hourly_min: 70,
+    pay_hourly_max: null,
+    pay_type: "annual",
+    min_salary: 120000,
     raw_resume_text: null,
     sanitized_summary: null,
     email: "riley@example.com",
@@ -445,6 +477,14 @@ export const DEMO_ADMIN_TALENT: AdminTalentRow[] = [
     work_hours_start: null,
     work_hours_end: null,
     location_modes: [],
+    hours_types: [],
+    job_types: [],
+    pay_annual_min: null,
+    pay_annual_max: null,
+    pay_hourly_min: null,
+    pay_hourly_max: null,
+    pay_type: null,
+    min_salary: null,
     raw_resume_text: null,
     sanitized_summary: null,
     email: "morgan@example.com",

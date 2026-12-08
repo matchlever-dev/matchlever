@@ -2,6 +2,12 @@ import { z } from "zod";
 
 import { OTHER_CITY_VALUE } from "@/lib/onboarding/locations";
 import {
+  HOURS_TYPE_VALUES,
+  JOB_TYPE_VALUES,
+  type HoursTypeValue,
+  type JobTypeValue,
+} from "@/lib/onboarding/schema";
+import {
   DEFAULT_ANNUAL_PAY,
   refineTalentPayRequirement,
   talentPayRequirementFieldsSchema,
@@ -30,6 +36,8 @@ export const LOCATION_MODE_VALUES = ["remote", "hybrid", "onsite"] as const;
 export type LocationModeValue = (typeof LOCATION_MODE_VALUES)[number];
 
 const locationModeSchema = z.enum(LOCATION_MODE_VALUES);
+const hoursTypeSchema = z.enum(HOURS_TYPE_VALUES);
+const jobTypeSchema = z.enum(JOB_TYPE_VALUES);
 
 function needsCommuteFields(modes: LocationModeValue[]) {
   return modes.includes("hybrid") || modes.includes("onsite");
@@ -58,6 +66,12 @@ export const onboardingFormObjectSchema = z.object({
   timezone: z.string().min(1, "Timezone is required"),
   workHoursStart: z.string().min(1, "Start time is required"),
   workHoursEnd: z.string().min(1, "End time is required"),
+  hoursTypes: z
+    .array(hoursTypeSchema)
+    .min(1, "Select Full-Time and/or Part-Time"),
+  jobTypes: z
+    .array(jobTypeSchema)
+    .min(1, "Select at least one job type"),
   ...talentPayRequirementFieldsSchema.shape,
   visaStatus: z.string().min(1, "Select a visa option"),
   selectedTagline: z.string().min(1, "Select a Superpower Tagline"),
@@ -109,6 +123,8 @@ function refinePreferences(
     customCity?: string;
     suggestedTaglines: string[];
     selectedTagline: string;
+    hoursTypes: HoursTypeValue[];
+    jobTypes: JobTypeValue[];
     wantAnnual: boolean;
     wantHourly: boolean;
     payAnnualMin?: number | null;
@@ -119,6 +135,21 @@ function refinePreferences(
   ctx: z.RefinementCtx
 ) {
   refineTalentPayRequirement(data, ctx);
+
+  if (!data.hoursTypes.length) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Select Full-Time and/or Part-Time",
+      path: ["hoursTypes"],
+    });
+  }
+  if (!data.jobTypes.length) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Select at least one job type",
+      path: ["jobTypes"],
+    });
+  }
 
   if (needsCommuteFields(data.locationModes)) {
     if (data.maxCommuteMiles == null) {
@@ -223,6 +254,8 @@ export const defaultOnboardingValues: OnboardingFormValues = {
   timezone: "America/New_York",
   workHoursStart: "09:00",
   workHoursEnd: "17:00",
+  hoursTypes: ["full_time"],
+  jobTypes: ["employee"],
   wantAnnual: true,
   wantHourly: false,
   payAnnualMin: DEFAULT_ANNUAL_PAY,
@@ -340,6 +373,8 @@ export function getStepSchema(step: OnboardingStepId) {
           timezone: true,
           workHoursStart: true,
           workHoursEnd: true,
+          hoursTypes: true,
+          jobTypes: true,
           wantAnnual: true,
           wantHourly: true,
           payAnnualMin: true,

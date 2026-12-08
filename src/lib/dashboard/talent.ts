@@ -45,6 +45,8 @@ export type TalentDashboardData = {
   payAnnualMax: number | null;
   payHourlyMin: number | null;
   payHourlyMax: number | null;
+  hoursTypes: string[];
+  jobTypes: string[];
   status: TalentAvailability;
   linkedinUrl: string | null;
   references: TalentReferenceRow[];
@@ -104,6 +106,8 @@ export const DEMO_TALENT_DASHBOARD: TalentDashboardData = {
   payAnnualMax: 200000,
   payHourlyMin: null,
   payHourlyMax: null,
+  hoursTypes: ["full_time"],
+  jobTypes: ["employee", "contract"],
   status: "on_hold",
   linkedinUrl: "https://www.linkedin.com/in/sam-patel",
   references: [
