@@ -1,4 +1,8 @@
 import { resolveTimezoneOption } from "@/lib/onboarding/schema";
+import {
+  formatTimezoneCommonDisplay,
+  formatUtcOffsetLabel,
+} from "@/lib/timezone";
 
 export type TalentAvailability = "actively_looking" | "on_hold";
 
@@ -39,7 +43,7 @@ export type TalentDashboardData = {
   /** IANA timezone id when known (e.g. America/New_York). */
   timezone: string | null;
   timezoneOffset: number | null;
-  /** Display label with zone name and UTC offset, e.g. "US Eastern (UTC−5)". */
+  /** Display label with common name + offset, e.g. "Eastern Time / ET (UTC−5)". */
   timezoneLabel: string;
   payAnnualMin: number | null;
   payAnnualMax: number | null;
@@ -55,20 +59,23 @@ export type TalentDashboardData = {
 /** Display offset as UTC±H or UTC±H:MM (never raw minutes). */
 export function formatTimezoneOffset(offsetMinutes: number | null): string {
   if (offsetMinutes === null || Number.isNaN(offsetMinutes)) return "Timezone TBD";
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  const abs = Math.abs(offsetMinutes);
-  const hours = Math.floor(abs / 60);
-  const mins = abs % 60;
-  return `UTC${sign}${hours}${mins ? `:${String(mins).padStart(2, "0")}` : ""}`;
+  return formatUtcOffsetLabel(offsetMinutes);
 }
 
-/** Named timezone + UTC offset for talent / employer / admin UIs. */
+/**
+ * Common timezone name + UTC offset for talent / employer / admin UIs.
+ * Prefers everyday names (Pacific Time / PT) over raw IANA ids.
+ */
 export function formatTimezoneDisplay(
   timezone: string | null | undefined,
   offsetMinutes?: number | null
 ): string {
   const option = resolveTimezoneOption(timezone, offsetMinutes);
-  if (option) return option.label;
+  const friendly = formatTimezoneCommonDisplay(
+    option?.value ?? timezone,
+    option?.offsetMinutes ?? offsetMinutes
+  );
+  if (friendly) return friendly;
   if (offsetMinutes != null && !Number.isNaN(offsetMinutes)) {
     return formatTimezoneOffset(offsetMinutes);
   }
@@ -101,7 +108,7 @@ export const DEMO_TALENT_DASHBOARD: TalentDashboardData = {
   globalCountry: "United States",
   timezone: "America/Chicago",
   timezoneOffset: -360,
-  timezoneLabel: "US Central (UTC−6)",
+  timezoneLabel: "Central Time / CT (UTC−6)",
   payAnnualMin: 160000,
   payAnnualMax: 200000,
   payHourlyMin: null,

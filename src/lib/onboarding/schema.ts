@@ -1,27 +1,46 @@
+import {
+  formatCommonTimezoneLabel,
+  TIMEZONE_COMMON_NAMES,
+} from "@/lib/timezone";
+
 export type TimezoneOption = {
   value: string;
   label: string;
   offsetMinutes: number;
 };
 
-/** Common IANA-style labels with UTC offsets for Phase 1 preferences. */
+function timezoneOption(
+  value: keyof typeof TIMEZONE_COMMON_NAMES | string,
+  offsetMinutes: number
+): TimezoneOption {
+  const common = TIMEZONE_COMMON_NAMES[value];
+  return {
+    value,
+    offsetMinutes,
+    label: common
+      ? formatCommonTimezoneLabel(common, offsetMinutes)
+      : value,
+  };
+}
+
+/** Preference zones labeled with common names (e.g. Pacific Time / PT). */
 export const TIMEZONE_OPTIONS: TimezoneOption[] = [
-  { value: "Pacific/Honolulu", label: "Hawaii (UTC−10)", offsetMinutes: -600 },
-  { value: "America/Anchorage", label: "Alaska (UTC−9)", offsetMinutes: -540 },
-  { value: "America/Los_Angeles", label: "US Pacific (UTC−8)", offsetMinutes: -480 },
-  { value: "America/Denver", label: "US Mountain (UTC−7)", offsetMinutes: -420 },
-  { value: "America/Chicago", label: "US Central (UTC−6)", offsetMinutes: -360 },
-  { value: "America/New_York", label: "US Eastern (UTC−5)", offsetMinutes: -300 },
-  { value: "America/Sao_Paulo", label: "São Paulo (UTC−3)", offsetMinutes: -180 },
-  { value: "UTC", label: "UTC", offsetMinutes: 0 },
-  { value: "Europe/London", label: "London (UTC+0)", offsetMinutes: 0 },
-  { value: "Europe/Berlin", label: "Central Europe (UTC+1)", offsetMinutes: 60 },
-  { value: "Europe/Athens", label: "Eastern Europe (UTC+2)", offsetMinutes: 120 },
-  { value: "Asia/Dubai", label: "Dubai (UTC+4)", offsetMinutes: 240 },
-  { value: "Asia/Kolkata", label: "India (UTC+5:30)", offsetMinutes: 330 },
-  { value: "Asia/Singapore", label: "Singapore (UTC+8)", offsetMinutes: 480 },
-  { value: "Asia/Tokyo", label: "Tokyo (UTC+9)", offsetMinutes: 540 },
-  { value: "Australia/Sydney", label: "Sydney (UTC+10)", offsetMinutes: 600 },
+  timezoneOption("Pacific/Honolulu", -600),
+  timezoneOption("America/Anchorage", -540),
+  timezoneOption("America/Los_Angeles", -480),
+  timezoneOption("America/Denver", -420),
+  timezoneOption("America/Chicago", -360),
+  timezoneOption("America/New_York", -300),
+  timezoneOption("America/Sao_Paulo", -180),
+  timezoneOption("UTC", 0),
+  timezoneOption("Europe/London", 0),
+  timezoneOption("Europe/Berlin", 60),
+  timezoneOption("Europe/Athens", 120),
+  timezoneOption("Asia/Dubai", 240),
+  timezoneOption("Asia/Kolkata", 330),
+  timezoneOption("Asia/Singapore", 480),
+  timezoneOption("Asia/Tokyo", 540),
+  timezoneOption("Australia/Sydney", 600),
 ];
 
 export const TIMEZONE_VALUES = TIMEZONE_OPTIONS.map((tz) => tz.value) as [

@@ -68,7 +68,7 @@ export const DEMO_EMPLOYER_MATCH_VIEWS: Record<string, EmployerMatchView> = {
       verifiedSkills: ["TypeScript", "System Design", "Kubernetes"],
       yearsExperience: 10,
       locationLine: "San Francisco, United States",
-      timezoneLabel: "Pacific Time (UTC−8)",
+      timezoneLabel: "Pacific Time / PT (UTC−8)",
       locationModes: ["hybrid", "remote"],
       payType: "annual",
       minSalary: 185000,
