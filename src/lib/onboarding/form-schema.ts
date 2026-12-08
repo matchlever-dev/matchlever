@@ -4,9 +4,13 @@ import { OTHER_CITY_VALUE } from "@/lib/onboarding/locations";
 import {
   HOURS_TYPE_VALUES,
   JOB_TYPE_VALUES,
+  LOCATION_MODE_VALUES,
   type HoursTypeValue,
   type JobTypeValue,
+  type LocationModeValue,
 } from "@/lib/onboarding/schema";
+
+export { LOCATION_MODE_VALUES, type LocationModeValue };
 import {
   DEFAULT_ANNUAL_PAY,
   refineTalentPayRequirement,
@@ -31,9 +35,6 @@ export const ONBOARDING_STEPS = [
 ] as const;
 
 export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number]["id"];
-
-export const LOCATION_MODE_VALUES = ["remote", "hybrid", "onsite"] as const;
-export type LocationModeValue = (typeof LOCATION_MODE_VALUES)[number];
 
 const locationModeSchema = z.enum(LOCATION_MODE_VALUES);
 const hoursTypeSchema = z.enum(HOURS_TYPE_VALUES);

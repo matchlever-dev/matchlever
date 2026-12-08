@@ -17,16 +17,31 @@ import {
 } from "@/lib/admin/demo";
 import { filterAndRankAdminTalent } from "@/lib/admin/talent-search";
 import {
+  HOURS_TYPE_VALUES,
+  JOB_TYPE_VALUES,
+  LOCATION_MODE_VALUES,
+  TIMEZONE_VALUES,
   isMissingTalentHoursJobTypesColumnError,
   normalizeHoursTypes,
   normalizeJobTypes,
+  normalizeLocationModes,
+  normalizeWorkTime,
+  timezoneOffsetMinutes,
 } from "@/lib/onboarding/schema";
 import {
   isMissingTalentPayRangeColumnError,
+  normalizeTalentPayRequirement,
+  refineTalentPayRequirement,
+  talentPayRequirementFieldsSchema,
   talentPayRequirementFromRow,
+  talentPayRequirementToDb,
 } from "@/lib/pay";
+import { toPostgresText } from "@/lib/postgres-text";
 import { createClient } from "@/lib/supabase/server";
-import type { Json } from "@/types/database";
+import type { Database, Json } from "@/types/database";
+
+type TalentProfileUpdate =
+  Database["public"]["Tables"]["talent_profiles"]["Update"];
 
 function flagsFromJson(value: Json): string[] {
   if (!Array.isArray(value)) return [];
@@ -462,6 +477,32 @@ export async function GET(request: Request) {
   });
 }
 
+const locationPayHoursSchema = z
+  .object({
+    action: z.literal("update_location_pay_hours"),
+    talentId: z.string().min(1),
+    globalCity: z.string().trim().min(1).max(80),
+    globalCountry: z.string().trim().min(1).max(80),
+    timezone: z.enum(TIMEZONE_VALUES).nullable(),
+    workHoursStart: z
+      .string()
+      .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Start time is required"),
+    workHoursEnd: z
+      .string()
+      .regex(/^\d{2}:\d{2}(:\d{2})?$/, "End time is required"),
+    locationModes: z
+      .array(z.enum(LOCATION_MODE_VALUES))
+      .min(1, "Select at least one location mode"),
+    hoursTypes: z
+      .array(z.enum(HOURS_TYPE_VALUES))
+      .min(1, "Select Full-Time and/or Part-Time"),
+    jobTypes: z
+      .array(z.enum(JOB_TYPE_VALUES))
+      .min(1, "Select at least one job type"),
+    ...talentPayRequirementFieldsSchema.shape,
+  })
+  .superRefine((data, ctx) => refineTalentPayRequirement(data, ctx));
+
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_status"),
@@ -472,6 +513,7 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("delete"),
     talentId: z.string().min(1),
   }),
+  locationPayHoursSchema,
 ]);
 
 export async function PATCH(request: Request) {
@@ -480,7 +522,10 @@ export async function PATCH(request: Request) {
 
   const parsed = actionSchema.safeParse(await request.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid payload", issues: parsed.error.issues },
+      { status: 400 }
+    );
   }
 
   if (auth.actor.demo) {
@@ -491,7 +536,7 @@ export async function PATCH(request: Request) {
 
   if (parsed.data.action === "delete") {
     // Destructive deletes are admin-only (Admin Portal). Superuser portal has no delete UI.
-    if (!auth.actor.demo && !auth.actor.hasAdminFlag) {
+    if (!auth.actor.hasAdminFlag) {
       return NextResponse.json(
         { error: "Only admins can delete talent profiles" },
         { status: 403 }
@@ -510,6 +555,72 @@ export async function PATCH(request: Request) {
       );
     }
     return NextResponse.json({ ok: true, deleted: true });
+  }
+
+  if (parsed.data.action === "update_location_pay_hours") {
+    // Location / Pay / Hours writes are Admin Portal only (not Superuser-only).
+    if (!auth.actor.hasAdminFlag) {
+      return NextResponse.json(
+        { error: "Only admins can update Location, Pay & Hours" },
+        { status: 403 }
+      );
+    }
+
+    const orderedModes = normalizeLocationModes(parsed.data.locationModes);
+    const timezone = parsed.data.timezone;
+    const payDb = talentPayRequirementToDb(
+      normalizeTalentPayRequirement({
+        wantAnnual: parsed.data.wantAnnual,
+        wantHourly: parsed.data.wantHourly,
+        payAnnualMin: parsed.data.payAnnualMin,
+        payAnnualMax: parsed.data.payAnnualMax,
+        payHourlyMin: parsed.data.payHourlyMin,
+        payHourlyMax: parsed.data.payHourlyMax,
+      })
+    );
+
+    const update: TalentProfileUpdate = {
+      global_city: toPostgresText(parsed.data.globalCity),
+      global_country: toPostgresText(parsed.data.globalCountry),
+      timezone: timezone ? toPostgresText(timezone) : null,
+      timezone_offset: timezoneOffsetMinutes(timezone),
+      work_hours_start: normalizeWorkTime(parsed.data.workHoursStart),
+      work_hours_end: normalizeWorkTime(parsed.data.workHoursEnd),
+      location_modes: orderedModes,
+      location_mode: orderedModes[0],
+      hours_types: normalizeHoursTypes(parsed.data.hoursTypes),
+      job_types: normalizeJobTypes(parsed.data.jobTypes),
+      ...payDb,
+    };
+
+    const { error } = await supabase
+      .from("talent_profiles")
+      .update(update)
+      .eq("id", parsed.data.talentId);
+
+    if (error) {
+      console.error("[admin talent location/pay/hours]", error.message);
+      return NextResponse.json(
+        { error: "Unable to update Location, Pay & Hours" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      locationPayHours: {
+        global_city: parsed.data.globalCity,
+        global_country: parsed.data.globalCountry,
+        timezone,
+        timezone_offset: timezoneOffsetMinutes(timezone),
+        work_hours_start: normalizeWorkTime(parsed.data.workHoursStart),
+        work_hours_end: normalizeWorkTime(parsed.data.workHoursEnd),
+        location_modes: orderedModes,
+        hours_types: normalizeHoursTypes(parsed.data.hoursTypes),
+        job_types: normalizeJobTypes(parsed.data.jobTypes),
+        ...payDb,
+      },
+    });
   }
 
   const { error } = await supabase
