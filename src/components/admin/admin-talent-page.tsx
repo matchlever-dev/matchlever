@@ -10,7 +10,15 @@ import {
   REQUIRED_VERIFIED_REFERENCES,
   formatTimezoneDisplay,
 } from "@/lib/dashboard/talent";
-import { LOCATION_MODES } from "@/lib/onboarding/schema";
+import {
+  formatHoursTypes,
+  formatJobTypes,
+  LOCATION_MODES,
+} from "@/lib/onboarding/schema";
+import {
+  formatTalentPayRequirement,
+  talentPayRequirementFromRow,
+} from "@/lib/pay";
 import { relationshipLabel } from "@/lib/reference/relationship";
 import {
   AdminListControls,
@@ -89,6 +97,60 @@ function formatLocationPreference(modes: string[]) {
   );
   const labels = [...known, ...extras];
   return labels.length ? labels.join(", ") : "To Be Completed";
+}
+
+function formatAdminPayRequirement(row: AdminTalentRow): string {
+  return (
+    formatTalentPayRequirement(
+      talentPayRequirementFromRow({
+        pay_annual_min: row.pay_annual_min,
+        pay_annual_max: row.pay_annual_max,
+        pay_hourly_min: row.pay_hourly_min,
+        pay_hourly_max: row.pay_hourly_max,
+        pay_type: row.pay_type,
+        min_salary: row.min_salary,
+      })
+    ) || "To Be Completed"
+  );
+}
+
+function formatAdminPayDetail(row: AdminTalentRow): string[] {
+  const req = talentPayRequirementFromRow({
+    pay_annual_min: row.pay_annual_min,
+    pay_annual_max: row.pay_annual_max,
+    pay_hourly_min: row.pay_hourly_min,
+    pay_hourly_max: row.pay_hourly_max,
+    pay_type: row.pay_type,
+    min_salary: row.min_salary,
+  });
+  const lines: string[] = [];
+  if (req.payAnnualMin != null || req.payAnnualMax != null) {
+    const min =
+      req.payAnnualMin != null
+        ? `$${req.payAnnualMin.toLocaleString("en-US")}/yr`
+        : null;
+    const max =
+      req.payAnnualMax != null
+        ? `$${req.payAnnualMax.toLocaleString("en-US")}/yr`
+        : null;
+    if (min && max) lines.push(`Annual salary: ${min} – ${max}`);
+    else if (min) lines.push(`Annual salary: ${min}+`);
+    else if (max) lines.push(`Annual salary: up to ${max}`);
+  }
+  if (req.payHourlyMin != null || req.payHourlyMax != null) {
+    const min =
+      req.payHourlyMin != null
+        ? `$${req.payHourlyMin.toLocaleString("en-US")}/hr`
+        : null;
+    const max =
+      req.payHourlyMax != null
+        ? `$${req.payHourlyMax.toLocaleString("en-US")}/hr`
+        : null;
+    if (min && max) lines.push(`Hourly rate: ${min} – ${max}`);
+    else if (min) lines.push(`Hourly rate: ${min}+`);
+    else if (max) lines.push(`Hourly rate: up to ${max}`);
+  }
+  return lines;
 }
 
 export function AdminTalentsPage() {
@@ -296,6 +358,14 @@ function TalentProfilesPage({
                 work_hours_start: null,
                 work_hours_end: null,
                 location_modes: [],
+                hours_types: [],
+                job_types: [],
+                pay_annual_min: null,
+                pay_annual_max: null,
+                pay_hourly_min: null,
+                pay_hourly_max: null,
+                pay_type: null,
+                min_salary: null,
                 raw_resume_text: null,
                 sanitized_summary: null,
                 avg_authenticity_score: null,
@@ -376,6 +446,11 @@ function TalentProfilesPage({
                         ? "No headline"
                         : "Onboarding not started")}
                   </p>
+                  {c.has_talent_profile ? (
+                    <p className="mt-1 truncate text-[11px] text-[#5B616B]">
+                      Pay requirement · {formatAdminPayRequirement(c)}
+                    </p>
+                  ) : null}
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <Badge
                       variant={
@@ -530,7 +605,9 @@ function TalentProfilesPage({
               <Tabs defaultValue="resume" className="mt-6">
                 <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-[#F7F6F3] p-1">
                   <TabsTrigger value="resume">Resume vs Summary</TabsTrigger>
-                  <TabsTrigger value="location">Location & Hours</TabsTrigger>
+                  <TabsTrigger value="location">
+                    Location, Pay & Hours
+                  </TabsTrigger>
                   <TabsTrigger value="references">Reference Audit</TabsTrigger>
                 </TabsList>
 
@@ -562,6 +639,27 @@ function TalentProfilesPage({
                     </p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
+                      <AuditBlock title="Pay requirement">
+                        {formatAdminPayDetail(selected).length ? (
+                          <ul className="space-y-1 text-sm">
+                            {formatAdminPayDetail(selected).map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm">To Be Completed</p>
+                        )}
+                      </AuditBlock>
+                      <AuditBlock title="Hours">
+                        <p className="text-sm">
+                          {formatHoursTypes(selected.hours_types)}
+                        </p>
+                      </AuditBlock>
+                      <AuditBlock title="Job type">
+                        <p className="text-sm">
+                          {formatJobTypes(selected.job_types)}
+                        </p>
+                      </AuditBlock>
                       <AuditBlock title="Global location">
                         <p className="text-sm">
                           {[selected.global_city, selected.global_country]

@@ -69,3 +69,82 @@ export const LOCATION_MODES = [
   { value: "hybrid", label: "Hybrid" },
   { value: "onsite", label: "Onsite" },
 ] as const;
+
+/** Full-Time / Part-Time preferences (multi-select). */
+export const HOURS_TYPE_VALUES = ["full_time", "part_time"] as const;
+export type HoursTypeValue = (typeof HOURS_TYPE_VALUES)[number];
+
+export const HOURS_TYPES = [
+  { value: "full_time", label: "Full-Time" },
+  { value: "part_time", label: "Part-Time" },
+] as const;
+
+/** Engagement / job type preferences (multi-select). */
+export const JOB_TYPE_VALUES = [
+  "employee",
+  "contract",
+  "temporary",
+  "internship",
+] as const;
+export type JobTypeValue = (typeof JOB_TYPE_VALUES)[number];
+
+export const JOB_TYPES = [
+  { value: "employee", label: "Employee" },
+  { value: "contract", label: "Contract" },
+  { value: "temporary", label: "Temporary" },
+  { value: "internship", label: "Internship" },
+] as const;
+
+export function formatHoursTypes(values: string[] | null | undefined): string {
+  const known = HOURS_TYPES.filter((option) =>
+    (values ?? []).includes(option.value)
+  ).map((option) => option.label);
+  return known.length ? known.join(", ") : "To Be Completed";
+}
+
+export function formatJobTypes(values: string[] | null | undefined): string {
+  const known = JOB_TYPES.filter((option) =>
+    (values ?? []).includes(option.value)
+  ).map((option) => option.label);
+  return known.length ? known.join(", ") : "To Be Completed";
+}
+
+export function normalizeHoursTypes(
+  values: string[] | null | undefined
+): HoursTypeValue[] {
+  const ordered = HOURS_TYPE_VALUES.filter((value) =>
+    (values ?? []).includes(value)
+  );
+  return ordered.length ? [...ordered] : ["full_time"];
+}
+
+export function normalizeJobTypes(
+  values: string[] | null | undefined
+): JobTypeValue[] {
+  const ordered = JOB_TYPE_VALUES.filter((value) =>
+    (values ?? []).includes(value)
+  );
+  return ordered.length ? [...ordered] : ["employee"];
+}
+
+/** Migration that adds hours_types / job_types on talent_profiles. */
+export const TALENT_HOURS_JOB_TYPES_MIGRATION =
+  "20261208000000_talent_hours_job_types.sql";
+
+/** True when PostgREST/Postgres rejects missing hours/job type columns. */
+export function isMissingTalentHoursJobTypesColumnError(
+  message: string | null | undefined
+): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return lower.includes("hours_types") || lower.includes("job_types");
+}
+
+export function omitTalentHoursJobTypesColumns<
+  T extends Record<string, unknown>,
+>(payload: T): Omit<T, "hours_types" | "job_types"> {
+  const rest = { ...payload };
+  delete rest.hours_types;
+  delete rest.job_types;
+  return rest as Omit<T, "hours_types" | "job_types">;
+}

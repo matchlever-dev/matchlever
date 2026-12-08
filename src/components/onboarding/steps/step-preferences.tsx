@@ -4,9 +4,13 @@ import { Controller, useFormContext } from "react-hook-form";
 
 import type { OnboardingFormValues } from "@/lib/onboarding/form-schema";
 import {
+  HOURS_TYPES,
+  JOB_TYPES,
   LOCATION_MODES,
   TIMEZONE_OPTIONS,
   VISA_OPTIONS,
+  type HoursTypeValue,
+  type JobTypeValue,
 } from "@/lib/onboarding/schema";
 import {
   COUNTRY_OPTIONS,
@@ -47,6 +51,8 @@ export function StepPreferences() {
   const payHourlyMax = watch("payHourlyMax");
   const taglines = watch("suggestedTaglines");
   const locationModes = watch("locationModes");
+  const hoursTypes = watch("hoursTypes");
+  const jobTypes = watch("jobTypes");
   const selectedTagline = watch("selectedTagline");
   const globalCountry = watch("globalCountry");
   const globalCity = watch("globalCity");
@@ -97,6 +103,22 @@ export function StepPreferences() {
       setValue("maxCommuteMiles", null, { shouldValidate: true });
       setValue("openToRelocation", null, { shouldValidate: true });
     }
+  }
+
+  function toggleHoursType(value: HoursTypeValue) {
+    const next = hoursTypes.includes(value)
+      ? hoursTypes.filter((item) => item !== value)
+      : [...hoursTypes, value];
+    if (next.length === 0) return;
+    setValue("hoursTypes", next, { shouldValidate: true });
+  }
+
+  function toggleJobType(value: JobTypeValue) {
+    const next = jobTypes.includes(value)
+      ? jobTypes.filter((item) => item !== value)
+      : [...jobTypes, value];
+    if (next.length === 0) return;
+    setValue("jobTypes", next, { shouldValidate: true });
   }
 
   const editorTaglines = [0, 1, 2].map((index) => taglines[index] ?? "");
@@ -151,6 +173,68 @@ export function StepPreferences() {
           <p className="text-xs text-destructive">
             {errors.locationModes.message}
           </p>
+        )}
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <Label>Hours</Label>
+        <p className="text-xs text-[#2A2D34]/60">
+          Full-Time and/or Part-Time — select all that apply.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {HOURS_TYPES.map((option) => {
+            const selected = hoursTypes.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleHoursType(option.value)}
+                className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                  selected
+                    ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                    : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        {errors.hoursTypes && (
+          <p className="text-xs text-destructive">
+            {errors.hoursTypes.message}
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <Label>Job type</Label>
+        <p className="text-xs text-[#2A2D34]/60">
+          Employee, contract, temporary, or internship — select all that apply.
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {JOB_TYPES.map((option) => {
+            const selected = jobTypes.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleJobType(option.value)}
+                className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                  selected
+                    ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                    : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        {errors.jobTypes && (
+          <p className="text-xs text-destructive">{errors.jobTypes.message}</p>
         )}
       </fieldset>
 

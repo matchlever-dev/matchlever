@@ -6,6 +6,13 @@ import {
   resolveTimezoneId,
 } from "@/lib/dashboard/talent";
 import {
+  HOURS_TYPE_VALUES,
+  JOB_TYPE_VALUES,
+  isMissingTalentHoursJobTypesColumnError,
+  normalizeHoursTypes,
+  normalizeJobTypes,
+  omitTalentHoursJobTypesColumns,
+  TALENT_HOURS_JOB_TYPES_MIGRATION,
   TIMEZONE_VALUES,
   timezoneOffsetMinutes,
 } from "@/lib/onboarding/schema";
@@ -53,6 +60,12 @@ const editSchema = z
     sanitizedSummary: z.string().trim().max(4000).nullable().optional(),
     rawResumeText: z.string().trim().max(60_000).nullable().optional(),
     yearsExperience: z.number().int().min(0).max(60).nullable().optional(),
+    hoursTypes: z
+      .array(z.enum(HOURS_TYPE_VALUES))
+      .min(1, "Select Full-Time and/or Part-Time"),
+    jobTypes: z
+      .array(z.enum(JOB_TYPE_VALUES))
+      .min(1, "Select at least one job type"),
     ...talentPayRequirementFieldsSchema.shape,
   })
   .superRefine((data, ctx) => refineTalentPayRequirement(data, ctx));
@@ -107,6 +120,8 @@ export async function PATCH(request: Request) {
       timezone: timezone ? toPostgresText(timezone) : null,
       timezone_offset: timezoneOffsetMinutes(timezone),
       verified_skills: toPostgresStringArray(parsed.data.verifiedSkills),
+      hours_types: normalizeHoursTypes(parsed.data.hoursTypes),
+      job_types: normalizeJobTypes(parsed.data.jobTypes),
       ...payDb,
       ...(parsed.data.suggestedTaglines
         ? { suggested_taglines: toPostgresStringArray(parsed.data.suggestedTaglines) }
@@ -132,8 +147,8 @@ export async function PATCH(request: Request) {
       .update(updatePayload)
       .eq("user_id", user.id);
 
-    // Pre-migration DBs may lack pay-range and/or timezone columns.
-    for (let attempt = 0; attempt < 2 && error; attempt++) {
+    // Pre-migration DBs may lack pay-range, hours/job type, and/or timezone columns.
+    for (let attempt = 0; attempt < 3 && error; attempt++) {
       let changed = false;
       if (isMissingTalentPayRangeColumnError(error.message)) {
         updatePayload = omitTalentPayRangeColumns({
@@ -143,6 +158,16 @@ export async function PATCH(request: Request) {
         console.warn(
           "[talent edit] pay range columns missing; falling back to pay_type/min_salary. Apply",
           TALENT_PAY_RANGE_MIGRATION
+        );
+      }
+      if (isMissingTalentHoursJobTypesColumnError(error.message)) {
+        updatePayload = omitTalentHoursJobTypesColumns({
+          ...updatePayload,
+        }) as TalentProfileUpdate;
+        changed = true;
+        console.warn(
+          "[talent edit] hours/job type columns missing; retrying without them. Apply",
+          TALENT_HOURS_JOB_TYPES_MIGRATION
         );
       }
       if (error.message.includes("timezone") && "timezone" in updatePayload) {

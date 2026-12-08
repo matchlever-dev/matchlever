@@ -81,6 +81,8 @@ export type Database = {
           pay_annual_max: number | null;
           pay_hourly_min: number | null;
           pay_hourly_max: number | null;
+          hours_types: string[];
+          job_types: string[];
           visa_status: string | null;
           years_experience: number | null;
           talent_tos_accepted_at: string | null;
@@ -115,6 +117,8 @@ export type Database = {
           pay_annual_max?: number | null;
           pay_hourly_min?: number | null;
           pay_hourly_max?: number | null;
+          hours_types?: string[];
+          job_types?: string[];
           visa_status?: string | null;
           years_experience?: number | null;
           talent_tos_accepted_at?: string | null;
@@ -149,6 +153,8 @@ export type Database = {
           pay_annual_max?: number | null;
           pay_hourly_min?: number | null;
           pay_hourly_max?: number | null;
+          hours_types?: string[];
+          job_types?: string[];
           visa_status?: string | null;
           years_experience?: number | null;
           talent_tos_accepted_at?: string | null;

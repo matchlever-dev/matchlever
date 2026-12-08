@@ -12,9 +12,15 @@ import {
   type TalentDashboardData,
 } from "@/lib/dashboard/talent";
 import {
+  HOURS_TYPES,
+  JOB_TYPES,
   TIMEZONE_OPTIONS,
   TIMEZONE_VALUES,
+  normalizeHoursTypes,
+  normalizeJobTypes,
   timezoneOffsetMinutes,
+  type HoursTypeValue,
+  type JobTypeValue,
 } from "@/lib/onboarding/schema";
 import {
   coerceOptionalPayAmount,
@@ -59,6 +65,12 @@ const editSchema = z
     globalCountry: z.string().trim().min(1).max(80),
     timezone: z.enum(TIMEZONE_VALUES, { error: "Select a timezone" }),
     verifiedSkills: z.string(),
+    hoursTypes: z
+      .array(z.enum(["full_time", "part_time"]))
+      .min(1, "Select Full-Time and/or Part-Time"),
+    jobTypes: z
+      .array(z.enum(["employee", "contract", "temporary", "internship"]))
+      .min(1, "Select at least one job type"),
     ...talentPayRequirementFieldsSchema.shape,
   })
   .superRefine((data, ctx) => refineTalentPayRequirement(data, ctx));
@@ -109,10 +121,28 @@ export function EditProfileModal({
   });
 
   const selectedTagline = watch("selectedTagline");
+  const hoursTypes = watch("hoursTypes");
+  const jobTypes = watch("jobTypes");
   const wantAnnual = watch("wantAnnual");
   const wantHourly = watch("wantHourly");
   const payAnnualMin = watch("payAnnualMin");
   const payHourlyMin = watch("payHourlyMin");
+
+  function toggleHoursType(value: HoursTypeValue) {
+    const next = hoursTypes.includes(value)
+      ? hoursTypes.filter((item) => item !== value)
+      : [...hoursTypes, value];
+    if (next.length === 0) return;
+    setValue("hoursTypes", next, { shouldValidate: true });
+  }
+
+  function toggleJobType(value: JobTypeValue) {
+    const next = jobTypes.includes(value)
+      ? jobTypes.filter((item) => item !== value)
+      : [...jobTypes, value];
+    if (next.length === 0) return;
+    setValue("jobTypes", next, { shouldValidate: true });
+  }
 
   function toggleWantAnnual(next: boolean) {
     setValue("wantAnnual", next, { shouldValidate: true });
@@ -231,6 +261,8 @@ export function EditProfileModal({
         globalCountry: values.globalCountry,
         timezone,
         verifiedSkills,
+        hoursTypes: values.hoursTypes,
+        jobTypes: values.jobTypes,
         wantAnnual: values.wantAnnual,
         wantHourly: values.wantHourly,
         payAnnualMin: values.wantAnnual ? values.payAnnualMin : null,
@@ -260,6 +292,8 @@ export function EditProfileModal({
       timezoneOffset: offset,
       timezoneLabel: formatTimezoneDisplay(timezone, offset),
       verifiedSkills,
+      hoursTypes: values.hoursTypes,
+      jobTypes: values.jobTypes,
       payAnnualMin: values.wantAnnual ? values.payAnnualMin ?? null : null,
       payAnnualMax: values.wantAnnual ? values.payAnnualMax ?? null : null,
       payHourlyMin: values.wantHourly ? values.payHourlyMin ?? null : null,
@@ -412,6 +446,71 @@ export function EditProfileModal({
               {...register("verifiedSkills")}
             />
           </Field>
+
+          <div className="grid gap-2">
+            <Label>Hours</Label>
+            <p className="text-xs text-[#5B616B]">
+              Full-Time and/or Part-Time — select all that apply.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {HOURS_TYPES.map((option) => {
+                const selected = hoursTypes.includes(option.value);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleHoursType(option.value)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      selected
+                        ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                        : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.hoursTypes && (
+              <p className="text-xs text-destructive">
+                {errors.hoursTypes.message}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Job type</Label>
+            <p className="text-xs text-[#5B616B]">
+              Employee, contract, temporary, or internship — select all that
+              apply.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {JOB_TYPES.map((option) => {
+                const selected = jobTypes.includes(option.value);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleJobType(option.value)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      selected
+                        ? "border-[#2B5B84] bg-[#2B5B84] text-white"
+                        : "border-[#2B5B84]/20 bg-white text-[#2A2D34] hover:border-[#2B5B84]/50"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.jobTypes && (
+              <p className="text-xs text-destructive">
+                {errors.jobTypes.message}
+              </p>
+            )}
+          </div>
 
           <div className="grid gap-3 rounded-lg border border-[#2B5B84]/15 bg-[#F8F9FA] p-3">
             <div className="grid gap-1">
@@ -645,6 +744,8 @@ function toFormValues(data: TalentDashboardData): EditValues {
       (resolveTimezoneId(data.timezone, data.timezoneOffset) as EditValues["timezone"]) ??
       "America/New_York",
     verifiedSkills: data.verifiedSkills.join(", "),
+    hoursTypes: normalizeHoursTypes(data.hoursTypes),
+    jobTypes: normalizeJobTypes(data.jobTypes),
     wantAnnual: wantAnnual || (!wantAnnual && !wantHourly),
     wantHourly,
     payAnnualMin:

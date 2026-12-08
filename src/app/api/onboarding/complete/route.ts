@@ -23,7 +23,14 @@ import {
   toPostgresText,
   toPostgresTextOrNull,
 } from "@/lib/postgres-text";
-import { timezoneOffsetMinutes } from "@/lib/onboarding/schema";
+import {
+  isMissingTalentHoursJobTypesColumnError,
+  normalizeHoursTypes,
+  normalizeJobTypes,
+  omitTalentHoursJobTypesColumns,
+  TALENT_HOURS_JOB_TYPES_MIGRATION,
+  timezoneOffsetMinutes,
+} from "@/lib/onboarding/schema";
 import {
   REFERRER_LINKEDIN_INVALID_MESSAGE,
   validateReferrerLinkedIn,
@@ -234,6 +241,8 @@ export async function POST(request: Request) {
       location_mode: orderedModes[0],
       max_commute_miles: needsLocal ? data.maxCommuteMiles : null,
       open_to_relocation: needsLocal ? data.openToRelocation : null,
+      hours_types: normalizeHoursTypes(data.hoursTypes),
+      job_types: normalizeJobTypes(data.jobTypes),
       ...talentPayRequirementToDb(
         normalizeTalentPayRequirement({
           wantAnnual: data.wantAnnual,
@@ -276,6 +285,16 @@ export async function POST(request: Request) {
           TALENT_PAY_RANGE_MIGRATION
         );
       }
+      if (isMissingTalentHoursJobTypesColumnError(errorMessage)) {
+        next = omitTalentHoursJobTypesColumns({
+          ...next,
+        }) as TalentProfileInsert;
+        changed = true;
+        console.warn(
+          "[onboarding talent] hours/job type columns missing; retrying without them. Apply",
+          TALENT_HOURS_JOB_TYPES_MIGRATION
+        );
+      }
       if (errorMessage?.includes("timezone") && "timezone" in next) {
         const withoutTimezone = { ...next };
         delete withoutTimezone.timezone;
@@ -295,8 +314,8 @@ export async function POST(request: Request) {
         .update(updatePayload)
         .eq("id", talentId);
 
-      // Retry once per known missing-column class (range columns, then timezone).
-      for (let attempt = 0; attempt < 2 && updateError; attempt++) {
+      // Retry once per known missing-column class (pay ranges, hours/job types, timezone).
+      for (let attempt = 0; attempt < 3 && updateError; attempt++) {
         const stripped = stripOptionalTalentColumns(
           updatePayload as TalentProfileInsert,
           updateError.message
@@ -330,7 +349,7 @@ export async function POST(request: Request) {
         .select("id")
         .single();
 
-      for (let attempt = 0; attempt < 2 && insertError; attempt++) {
+      for (let attempt = 0; attempt < 3 && insertError; attempt++) {
         const stripped = stripOptionalTalentColumns(
           insertPayload,
           insertError.message

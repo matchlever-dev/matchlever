@@ -13,6 +13,11 @@ import {
   type TalentReferenceRow,
 } from "@/lib/dashboard/talent";
 import {
+  isMissingTalentHoursJobTypesColumnError,
+  normalizeHoursTypes,
+  normalizeJobTypes,
+} from "@/lib/onboarding/schema";
+import {
   isMissingTalentPayRangeColumnError,
   talentPayRequirementFromRow,
 } from "@/lib/pay";
@@ -61,6 +66,8 @@ export async function GET() {
       pay_annual_max?: number | null;
       pay_hourly_min?: number | null;
       pay_hourly_max?: number | null;
+      hours_types?: string[] | null;
+      job_types?: string[] | null;
     };
 
     let profile: TalentDashRow | null = null;
@@ -69,12 +76,30 @@ export async function GET() {
       const initial = await supabase
         .from("talent_profiles")
         .select(
-          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max"
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max, hours_types, job_types"
         )
         .eq("user_id", user.id)
         .maybeSingle();
       profile = (initial.data as TalentDashRow | null) ?? null;
       error = initial.error;
+    }
+
+    if (isMissingTalentHoursJobTypesColumnError(error?.message)) {
+      const fallback = await supabase
+        .from("talent_profiles")
+        .select(
+          "id, headline, selected_tagline, suggested_taglines, verified_skills, global_city, global_country, timezone, timezone_offset, status, raw_resume_text, pay_type, min_salary, pay_annual_min, pay_annual_max, pay_hourly_min, pay_hourly_max"
+        )
+        .eq("user_id", user.id)
+        .maybeSingle();
+      profile = fallback.data
+        ? ({
+            ...fallback.data,
+            hours_types: null,
+            job_types: null,
+          } as TalentDashRow)
+        : null;
+      error = fallback.error;
     }
 
     if (isMissingTalentPayRangeColumnError(error?.message)) {
@@ -85,7 +110,13 @@ export async function GET() {
         )
         .eq("user_id", user.id)
         .maybeSingle();
-      profile = (fallback.data as TalentDashRow | null) ?? null;
+      profile = fallback.data
+        ? ({
+            ...fallback.data,
+            hours_types: profile?.hours_types ?? null,
+            job_types: profile?.job_types ?? null,
+          } as TalentDashRow)
+        : null;
       error = fallback.error;
     }
 
@@ -98,7 +129,12 @@ export async function GET() {
         .eq("user_id", user.id)
         .maybeSingle();
       profile = fallback.data
-        ? ({ ...fallback.data, timezone: null } as TalentDashRow)
+        ? ({
+            ...fallback.data,
+            timezone: null,
+            hours_types: profile?.hours_types ?? null,
+            job_types: profile?.job_types ?? null,
+          } as TalentDashRow)
         : null;
       error = fallback.error;
     }
@@ -231,6 +267,8 @@ export async function GET() {
       payAnnualMax: payReq.payAnnualMax,
       payHourlyMin: payReq.payHourlyMin,
       payHourlyMax: payReq.payHourlyMax,
+      hoursTypes: normalizeHoursTypes(profile.hours_types),
+      jobTypes: normalizeJobTypes(profile.job_types),
       status,
       linkedinUrl,
       references: refs,
