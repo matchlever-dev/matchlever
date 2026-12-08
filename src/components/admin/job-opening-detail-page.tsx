@@ -7,6 +7,7 @@ import type { AdminJobMatchRow, ActiveTalentOption } from "@/lib/admin/demo";
 import { matchBillingLabel } from "@/lib/matching/billing";
 import { talentStatusLabel } from "@/lib/matching/eligibility";
 import { employerResponseLabel } from "@/lib/matching/employer-response";
+import { formatTimezoneDisplay } from "@/lib/dashboard/talent";
 import {
   formatJobLocationLine,
   jobOpeningStatusLabel,
@@ -280,7 +281,14 @@ function JobOpeningDetail({
                     : "—"
                 }
               />
-              <Detail label="Timezone" value={job.timezone || "—"} />
+              <Detail
+                label="Timezone"
+                value={
+                  job.timezone
+                    ? formatTimezoneDisplay(job.timezone)
+                    : "—"
+                }
+              />
               <Detail
                 label="Work hours"
                 value={
